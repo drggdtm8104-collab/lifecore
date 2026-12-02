@@ -75,7 +75,7 @@ function check(name, cond){
 {
   const A = { id:"A", prio:"mid", due:"2026-10-01", startDate:"2026-09-01", createdAt:"2026-09-01" }; // startable (past)
   const B = { id:"B", prio:"mid", due:"2026-10-01", startDate:null, createdAt:"2026-09-02" };          // no setting
-  const C = { id:"C", prio:"mid", due:"2026-10-01", startDate:"2026-12-01", createdAt:"2026-09-03" };  // future
+  const C = { id:"C", prio:"mid", due:"2026-10-01", startDate:"2999-01-01", createdAt:"2026-09-03" };  // future (固定の遠い未来日。現在日時に依存しない)
   const sorted = [C,B,A].sort(T.byPrioFlat).map(t=>t.id);
   check("byPrioFlat: startable -> none -> future", JSON.stringify(sorted) === JSON.stringify(["A","B","C"]));
 }
