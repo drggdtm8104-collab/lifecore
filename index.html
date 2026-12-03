@@ -549,10 +549,21 @@
   .tab{
     display:flex;flex-direction:column;align-items:center;gap:3px;
     padding:7px 0 8px;color:var(--faint);font-size:9.5px;font-weight:500;
+    position:relative;
   }
-  .tab span{white-space:nowrap}
-  .tab svg{width:20px;height:20px}
+  .tab span{white-space:nowrap;position:relative;z-index:1}
+  .tab svg{width:20px;height:20px;position:relative;z-index:1}
   .tab.active{color:var(--primary)}
+  /* v3.219: 「今どのタブにいるか文字色だけでは分かりにくい」との指摘で、
+     選択中タブの背後にピル型の背景を敷いて面で強調する（文字色の変化と
+     併用）。アイコン・ラベルとの重なりを避けるため背景側は絶対配置＋
+     z-index:0、中身をz-index:1で浮かせている。 */
+  .tab.active::before{
+    content:"";position:absolute;z-index:0;
+    top:3px;bottom:3px;left:10%;right:10%;
+    background:color-mix(in srgb, var(--primary) 14%, transparent);
+    border-radius:14px;
+  }
 
   /* ---------- notes view ---------- */
   .note-item{
@@ -1213,7 +1224,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.218";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.219";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
@@ -4104,17 +4115,26 @@ function sheetTodayPick(){
     <div>${body}</div>`);
 }
 
-/* -- after picking a candidate: set a time now, or add it untimed -- */
-function sheetAddOcc(taskId){
+/* -- after picking a candidate: set a time now, or add it untimed --
+   v3.219: タスク登録シートの「登録して続行」から来た時（withComplete）は、
+   「これから」（追加のみ・planned）と「もう実行した」（完了ずみ・done）が
+   見た目にはほぼ同じ画面（開始・終了・メモ）だったため、別画面でのトグル
+   切替ではなく、この1画面の下に「追加する」「完了にする」の2ボタンを
+   並べて1タップで終える形にした。「ToDoリストに追加」候補一覧からの
+   pick-add経由（withComplete省略）は、従来通りメモ欄なし・ボタン1つの
+   ままで挙動を変えていない。 */
+function sheetAddOcc(taskId, withComplete){
   const t = db.tasks.find(x=>x.id===taskId); if(!t) return;
   openSheet(`<h2>${esc(t.name)}</h2>
     <p class="sheet-sub">開始時刻を入れると時間割に置かれます。空欄なら「時間未定」で追加。</p>
     <label class="fld"><span>開始 〜 終了（どちらも空欄可）</span></label>
     ${timeRow("開始", "aoStart", "", clearTimeBtn("aoStart"))}
     ${timeRow("終了", "aoEnd", "", clearTimeBtn("aoEnd"))}
+    ${withComplete?`<label class="fld"><span>進捗メモ（任意）</span>${noteTextarea("aoNote", "", "例: 1セットだけ／途中まで など")}</label>`:""}
     <div class="sheet-actions">
       <button class="btn ghost" data-act="close-sheet">キャンセル</button>
-      <button class="btn primary" data-act="add-today" data-id="${taskId}">タスクを追加</button>
+      <button class="btn ${withComplete?"":"primary"}" data-act="add-today" data-id="${taskId}">${withComplete?"追加する":"タスクを追加"}</button>
+      ${withComplete?`<button class="btn primary" data-act="add-today-done" data-id="${taskId}">完了にする</button>`:""}
     </div>`);
 }
 
@@ -4379,8 +4399,8 @@ function sheetTask(taskId){
       <h2>${t?"タスクを編集":"タスクを登録"}</h2>
       <div class="sheet-sticky-actions">
         <button class="btn tiny ghost" data-act="close-sheet">キャンセル</button>
-        <button class="btn tiny" data-act="save-task-add-today" ${t?`data-id="${t.id}"`:""}>保存して追加</button>
-        <button class="btn tiny primary" data-act="save-task" ${t?`data-id="${t.id}"`:""}>保存</button>
+        <button class="btn tiny" data-act="save-task-add-today" ${t?`data-id="${t.id}"`:""}>登録して続行</button>
+        <button class="btn tiny primary" data-act="save-task" ${t?`data-id="${t.id}"`:""}>${t?"更新":"登録"}</button>
       </div>
     </div>
     <div class="tk-form">
@@ -4747,15 +4767,44 @@ document.addEventListener("click", e=>{
       // タスクを再度置くときは、前回の実施の進捗メモをそのまま引き継ぐ
       // ——「途中までやった続きをまた今日やる」という使い方に合わせる。
       const carryNote = t.kind==="single" ? (latestOccOf(t.id)?.note || "") : "";
+      // v3.219: 「登録して続行」経由（aoNote欄がある画面）では、入力した
+      // メモを優先する。pick-add経由（aoNote欄が無い）は従来通りcarryNote。
+      const typedNote = document.getElementById("aoNote")?.value?.trim();
       db.occurrences.push({ id:uid(), taskId:t.id, date:state.date, plannedStart:st, plannedMin:pm,
         actualMin: null, status: "planned",
-        doneAt: null, adhoc:false, meal:false, title:null, note:carryNote });
+        doneAt: null, adhoc:false, meal:false, title:null, note: typedNote || carryNote });
       save(); render();
       // v3.175: 「ToDoリストに追加」の候補一覧から来た場合は、続けて別の
       // タスクを追加しやすいよう候補一覧に戻す（候補からはこの日のうちに
-      // 置いた完了型タスクが自然に外れる）。タスク登録画面の「保存して
-      // 追加」から来た場合は従来通り閉じる。
+      // 置いた完了型タスクが自然に外れる）。タスク登録画面の「登録して
+      // 続行」から来た場合は従来通り閉じる。
       if(state._pickReturn) sheetTodayPick(); else closeSheet();
+      break;
+    }
+    // v3.219: 「登録して続行」画面のもう一方のボタン。quick-run-confirmと
+    // 同じく、その場で完了ずみのoccurrenceを1件作る（aoStart/aoEnd/aoNote
+    // を参照する点だけが違う——画面自体を1つに統合したのでこちらから直接
+    // 読む）。
+    case "add-today-done": {
+      const t = db.tasks.find(x=>x.id===id); if(!t) break;
+      const st = document.getElementById("aoStart")?.value || null;
+      let pm = null;
+      if(st){
+        const end = (document.getElementById("aoEnd")?.value || "").trim();
+        let m = end ? durFromEnd(st, end) : null;
+        if(m === 0) m = null;
+        pm = m;
+      }
+      const note = (document.getElementById("aoNote")?.value || "").trim();
+      const d = todayStr();
+      const o = { id:uid(), taskId:t.id, date:d, plannedStart:st, plannedMin:pm,
+        actualMin: pm || t.estMin || 0, status:"done", doneAt: stamp(d),
+        adhoc:true, title:null, note };
+      db.occurrences.push(o);
+      if(t.kind==="single") t.done = true;
+      save(); closeSheet(); render();
+      sendTaskEvent(o, "task.completed");
+      toast("実行を記録しました");
       break;
     }
     case "add-today-pick": sheetTodayPick(); break;
@@ -5034,10 +5083,10 @@ document.addEventListener("click", e=>{
       const t = saveTaskFromForm(id);
       if(!t) break;
       save();
-      // v3.175: タスク登録画面からの「保存して追加」はそもそも候補一覧を
+      // v3.175: タスク登録画面からの「登録して続行」はそもそも候補一覧を
       // 経由していないので、追加後は候補一覧に戻さず通常通り閉じる。
       state._pickReturn = false;
-      sheetAddOcc(t.id);
+      sheetAddOcc(t.id, true);
       break;
     }
     case "tk-due-clear": {

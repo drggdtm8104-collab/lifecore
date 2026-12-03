@@ -74,7 +74,11 @@ function check(name, cond){
 // but sheetAddOcc's own source is inspectable)
 const srcAddOcc = sandbox.sheetAddOcc.toString();
 check("sheetAddOcc: no more 未定で追加 button", !srcAddOcc.includes("未定で追加"));
-check("sheetAddOcc: primary button renamed to タスクを追加", srcAddOcc.includes(">タスクを追加<"));
+// v3.219: 「登録して続行」経由（withComplete）では「追加する」「完了にする」の
+// 2択に、pick-add経由（withComplete省略）では従来通り「タスクを追加」単独になる。
+check("sheetAddOcc: pick-add path still reads タスクを追加", srcAddOcc.includes('"タスクを追加"'));
+check("sheetAddOcc: withComplete path offers 追加する／完了にする (add-today-done)",
+  srcAddOcc.includes('"追加する"') && srcAddOcc.includes("完了にする") && srcAddOcc.includes('data-act="add-today-done"'));
 check("sheetAddOcc: has independent clear buttons for start/end",
   srcAddOcc.includes('clearTimeBtn("aoStart")') && srcAddOcc.includes('clearTimeBtn("aoEnd")'));
 

@@ -100,10 +100,11 @@ T.sheetTask(null);
 ok("sheetTask() wraps its fields in .tk-form so the bold-label CSS scopes correctly", sheetEl.innerHTML.includes('class="tk-form"'));
 ok("the title field label is present inside the form", /<span[^>]*>タイトル<\/span>/.test(sheetEl.innerHTML));
 
-// -------- 2. 「保存して追加」ボタンがあり、保存後は「ToDoリストに追加」で
-// タスクを選んだときと同じ、開始時刻を決める画面(sheetAddOcc)に続けて進む
-// （v3.127〜。即座には追加されない——「タスクを追加」ボタンで確定する） --------
-ok("sheetTask() shows a 保存して追加 button wired to save-task-add-today", sheetEl.innerHTML.includes('data-act="save-task-add-today"') && sheetEl.innerHTML.includes("保存して追加"));
+// -------- 2. 「登録して続行」ボタン（v3.127〜「保存して追加」／v3.219〜改称）が
+// あり、保存後は「ToDoリストに追加」でタスクを選んだときと同じ、開始時刻を
+// 決める画面(sheetAddOcc)に続けて進む（即座には追加されない——
+// 「追加する」／「完了にする」どちらかのボタンで確定する） --------
+ok("sheetTask() shows a 登録して続行 button wired to save-task-add-today", sheetEl.innerHTML.includes('data-act="save-task-add-today"') && sheetEl.innerHTML.includes("登録して続行"));
 
 elStore.tkName = mkEl("tkName"); elStore.tkName.value = "新しい資格勉強";
 elStore.tkMin = mkEl("tkMin"); elStore.tkMin.value = "25";
