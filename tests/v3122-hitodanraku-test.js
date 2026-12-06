@@ -217,6 +217,10 @@ ok("a skill task with no estMin falls back to HD_DEFAULT_MIN", (function(){
 
 // candidate exclusion: a task with a still-pending (planned) occurrence today is excluded,
 // but one that's already done today (with nothing pending) is NOT excluded.
+// v3.221: start from a clean slate here — otherwise the 5-day skillB history above would
+// make analyze()'s capacityCnt computable (>=4 tracked days) and the new capacity cap
+// would interfere with what this section is actually testing (exclusion rules, not capacity).
+T.db.occurrences = [];
 T.db.occurrences.push({ id:"pend1", taskId:"skillA", date:TODAY, status:"planned" });
 result = T.planHitodanraku(TODAY, T.timeKey("19:00"));
 ok("a skill task with a pending (not-yet-done) occurrence today is excluded from candidates", !result.plan.some(p=>p.task.id==="skillA"));
@@ -234,6 +238,71 @@ ok("a candidate that doesn't fit in the remaining window is skipped, not placed"
 // past bedtime -> nothing
 result = T.planHitodanraku(TODAY, T.HD_BEDTIME_KEY);
 ok("calling at/after bedtime yields no gaps and no plan", result.gaps.length===0 && result.plan.length===0);
+
+// ============================================================
+// v3.221: 「注力中」優先・容量キャップ・estBias補正・強度選択
+// ============================================================
+
+// --- 注力中はbacklogより先に優先される ---
+T.db.tasks = [
+  { id:"noFocusHigh", name:"注力なし(backlog高)", kind:"repeat", rtype:"skill", freq:{type:"daily"}, estMin:10, createdAt:"1" },
+  { id:"focusLow", name:"注力中(backlog低)", kind:"repeat", rtype:"skill", freq:{type:"daily"}, estMin:10, createdAt:"2", focus:true },
+];
+T.db.occurrences = [
+  { id:"fb1", taskId:"focusLow", date: T.addDays(TODAY,-1), status:"done" },
+  { id:"fb2", taskId:"focusLow", date: T.addDays(TODAY,-2), status:"done" },
+  { id:"fb3", taskId:"focusLow", date: T.addDays(TODAY,-3), status:"done" },
+];   // focusLowのbacklogは7-3=4、noFocusHighは7（backlog単独ならnoFocusHighが先のはず）
+result = T.planHitodanraku(TODAY, T.timeKey("19:00"));
+ok("focus:trueのタスクは、backlogがより高い非注力タスクより先に配置される", result.plan[0] && result.plan[0].task.id==="focusLow");
+
+// --- 容量キャップ: capacityCntを超える件数は提案されない ---
+T.db.tasks = [
+  { id:"cap1", name:"容量候補1", kind:"repeat", rtype:"skill", freq:{type:"daily"}, estMin:10, createdAt:"1" },
+  { id:"cap2", name:"容量候補2", kind:"repeat", rtype:"skill", freq:{type:"daily"}, estMin:10, createdAt:"2" },
+  { id:"cap3", name:"容量候補3", kind:"repeat", rtype:"skill", freq:{type:"daily"}, estMin:10, createdAt:"3" },
+];
+// 無関係なfillerタスクで「1日1件こなす」という傾向を4日分作る（capacityCnt=1になる）。
+// 候補3件はいずれも10分で、空き時間（19:00〜25:00=360分）には全部入る——
+// 容量キャップが無ければ3件、あれば1件だけが提案されるはず。
+T.db.occurrences = [1,2,3,4].map(i => ({ id:"filler"+i, taskId:"fillerTask", date: T.addDays(TODAY,-i), status:"done" }));
+result = T.planHitodanraku(TODAY, T.timeKey("19:00"));
+ok("capacityCnt=1の傾向データがあるとき、空きがあっても1件しか提案されない", result.plan.length === 1);
+
+// --- 強度選択（多め/普段どおり/少なめ）でキャップの倍率が変わる ---
+// capacityCnt=3になるよう、4日分×1日3件のfillerを作る。候補は5件（全部余裕を持って入る数）。
+T.db.tasks = [1,2,3,4,5].map(i => ({ id:"int"+i, name:"強度候補"+i, kind:"repeat", rtype:"skill", freq:{type:"daily"}, estMin:10, createdAt:String(i) }));
+T.db.occurrences = [];
+for(let d=1; d<=4; d++){
+  for(let n=1; n<=3; n++){
+    T.db.occurrences.push({ id:`f${d}_${n}`, taskId:"fillerTask", date: T.addDays(TODAY,-d), status:"done" });
+  }
+}
+let r;
+r = T.planHitodanraku(TODAY, T.timeKey("19:00"), "normal");
+ok("強度「普段どおり」はcapacityCntそのまま（3件）", r.plan.length === 3);
+r = T.planHitodanraku(TODAY, T.timeKey("19:00"), "more");
+ok("強度「多め」はcapacityCntの1.3倍（4件）に増える", r.plan.length === 4);
+r = T.planHitodanraku(TODAY, T.timeKey("19:00"), "less");
+ok("強度「少なめ」はcapacityCntの0.7倍（2件）に減る", r.plan.length === 2);
+r = T.planHitodanraku(TODAY, T.timeKey("19:00"));
+ok("intensity省略時は「普段どおり」と同じ（3件）", r.plan.length === 3);
+
+// --- estBiasによる所要時間補正 ---
+// カテゴリ「X」の実績が「予定の1.5倍かかる」という傾向を4件作る（n>=4で採用される）。
+// 同じ日付にまとめることで、この傾向データ自体がcapacityCnt計算を汚さないようにする
+// （daysTracked=1<4のまま→capacityCntはnullを維持し、容量キャップとは無関係に検証できる）。
+T.db.tasks = [
+  { id:"skillX", name:"カテゴリXのスキル", kind:"repeat", rtype:"skill", freq:{type:"daily"}, estMin:20, category:"X", createdAt:"1" },
+];
+const biasDate = T.addDays(TODAY, -2);
+T.db.occurrences = [1,2,3,4].map(i => ({
+  id:"bias"+i, taskId:null, date: biasDate, status:"done",
+  category:"X", plannedMin:20, actualMin:30,
+}));
+result = T.planHitodanraku(TODAY, T.timeKey("19:00"));
+const biasedPlan = result.plan.find(p=>p.task.id==="skillX");
+ok("estBiasの傾向（実際/予定=1.5倍）がestMinに反映され、配置される所要時間が補正される", !!biasedPlan && biasedPlan.min === 30);
 
 console.log(fail === 0 ? "\nALL PASS" : `\n${fail} FAILURES`);
 process.exit(fail ? 1 : 0);

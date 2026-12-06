@@ -678,6 +678,15 @@
     padding:1px 6px;border-radius:6px;
     background:var(--surface-2);border:1px solid var(--hairline);color:var(--muted);
   }
+  /* v3.221: 「注力中」バッジ。付いているタスクだけに出る（常設タグではない）
+     ので、他の地味なチップと違い--primaryで目立たせる。 */
+  .ti-focus{
+    flex:none;white-space:nowrap;
+    font-family:var(--font-body);font-size:10px;font-weight:600;
+    padding:1px 6px;border-radius:6px;
+    color:var(--primary-ink);background:color-mix(in srgb, var(--primary) 16%, transparent);
+    border:1px solid color-mix(in srgb, var(--primary) 40%, transparent);
+  }
   .ti-due{color:var(--muted)}
   .ti-due.soon{color:var(--partial);font-weight:600}
   .ti-due.over{color:var(--over);font-weight:600}
@@ -1224,7 +1233,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.220";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.221";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
@@ -2349,6 +2358,9 @@ const rtypeChip = t => { const r = t.rtype || "routine"; return `<span class="ti
    単なる分類表示。日付に依存しないので、rtypeChipと同じ単純な関数になる。 */
 const FREQ = { daily:"毎日", irregular:"不定期" };
 const freqChip = t => { const f = (t.freq?.type==="irregular") ? "irregular" : "daily"; return `<span class="ti-freq ${f}">${FREQ[f]}</span>`; };
+/* v3.221: 「ひと段落」の優先度に使う「注力中」指定（スキルのみ）の表示タグ。
+   付いていないタスクには何も出さない（既存の他チップと違い常設タグではない）。 */
+const focusChip = t => t.focus ? `<span class="ti-focus">注力中</span>` : "";
 /* a bordered "label ─ value" chip; value is "—" when unset */
 const fieldChip = (label, val, cls="") =>
   `<span class="ti-field ${cls}"><span class="tf-l">${label}</span><span class="tf-v">${esc(val || "—")}</span></span>`;
@@ -3289,7 +3301,7 @@ function renderTasks(){
           <div class="ti-name">${esc(t.name)}</div>
           <div class="ti-meta-row" style="justify-content:space-between;flex-wrap:nowrap">
             <div style="display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden">
-              <div class="ti-meta" style="flex:none">${rtypeChip(t)}${badge}<span class="ti-cat">${esc(t.category||"—")}</span></div>
+              <div class="ti-meta" style="flex:none">${rtypeChip(t)}${badge}${focusChip(t)}<span class="ti-cat">${esc(t.category||"—")}</span></div>
               ${hasNote?`<button class="note-toggle" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" data-act="toggle-note" data-id="${t.id}">メモ ${noteOpen?"▲":"▼"}</button>`:""}
             </div>
             <button type="button" class="btn ghost tiny" style="flex:none;border:1px solid var(--hairline);line-height:1.5;padding:1px 6px;font-size:10px;border-radius:6px" data-act="quick-run" data-id="${t.id}">直接実行</button>
@@ -4177,12 +4189,19 @@ function sheetRemark(id){
    タスクから順に、目安時間（estMin、無ければHD_DEFAULT_MIN）ぶんだけ
    時系列で最初に入る空きギャップへ貪欲に詰める。入らない候補はスキップ
    する（提案しないだけで、削除や先送り扱いにはしない）。
-   v2拡張ポイント: 余裕時間の傾斜配分やタスクごとの上限時間を足すなら、
-   下の `const min = ...` の行と、割り当て後の余り処理をここに追加する。
+   v3.221で3点強化（詳細はdocs/DEV-NOTES.md参照）:
+   (1) 「注力中」(t.focus)のタスクをbacklogより先に優先する
+   (2) 傾向タブ(analyze())のcapacityCntを上限に、詰めすぎを防ぐ
+       （データ不足でcapacityCntがnullの間は従来通り無制限）
+   (3) 傾向タブのestBias（カテゴリ別の実際/予定比）でestMinを補正する
+   intensity（"more"/"normal"/"less"、既定"normal"）は(2)の上限だけに
+   掛ける倍率——起動時の単発選択で、保存はしない。
    純粋関数（db.tasks/db.occurrencesを読むだけで書き込まない）。 */
-function planHitodanraku(date, fromKey){
+const HD_INTENSITY_MULT = { more:1.3, normal:1.0, less:0.7 };
+function planHitodanraku(date, fromKey, intensity){
   if(fromKey >= HD_BEDTIME_KEY) return { gaps: [], plan: [] };
   const gaps = freeGapsFrom(date, fromKey, HD_BEDTIME_KEY).map(g => ({...g}));
+  const mult = HD_INTENSITY_MULT[intensity] || HD_INTENSITY_MULT.normal;
 
   // 今日すでに未完了(planned)の実施が残っているタスクだけ除外する——
   // 今日done済みでも、継続型タスクは1日に複数回置ける既存の設計思想
@@ -4191,11 +4210,18 @@ function planHitodanraku(date, fromKey){
   const candidates = db.tasks
     .filter(t => t.kind==="repeat" && (t.rtype||"routine")==="skill" && !pendingToday(t))
     .map(t => ({ task:t, backlog: skillBacklog(t, date) }))
-    .sort((a,b) => b.backlog - a.backlog || (a.task.createdAt||"").localeCompare(b.task.createdAt||""));
+    .sort((a,b) => (b.task.focus?1:0) - (a.task.focus?1:0) || b.backlog - a.backlog || (a.task.createdAt||"").localeCompare(b.task.createdAt||""));
+
+  const { capacityCnt, estBias } = analyze();
+  const doneToday = db.occurrences.filter(o => o.date===date && !o.plan && o.status==="done").length;
+  const cap = capacityCnt==null ? Infinity : Math.max(0, Math.round(capacityCnt * mult) - doneToday);
 
   const plan = [];
   candidates.forEach(({task}) => {
-    const min = task.estMin || HD_DEFAULT_MIN;
+    if(plan.length >= cap) return;
+    const base = task.estMin || HD_DEFAULT_MIN;
+    const bias = estBias.find(e => e.cat === (task.category || "その他"));
+    const min = bias ? Math.round(base * bias.ratio) : base;
     const gap = gaps.find(g => (g.end - g.start) >= min);
     if(!gap) return;
     plan.push({ task, start: keyToTime(gap.start), min });
@@ -4209,14 +4235,23 @@ function sheetHitodanraku(){
     <p class="sheet-sub">この時刻を起点に、就寝（25:00）までの空き時間にスキル系タスクを提案します。</p>
     <label class="fld"><span>時刻</span><input type="time" id="hdTime" value="${esc(fmtNowTime())}"></label>
     <p class="sheet-sub" style="margin-top:2px">先の終わる時刻が早めに分かっていれば、その時刻に変えておけます。</p>
+    <!-- v3.221: 傾向タブのcapacityCnt（1日にこなせる件数の中央値）を提案件数の
+         上限に使うようになったため、その場の状況だけ単発で加味できるようにする
+         倍率選択。保存はせず、起動のたびにリセットされる。 -->
+    <label class="fld"><span>今日の調子（任意）</span></label>
+    <div class="radio-row" id="hdIntensity">
+      <button data-v="more" class="">多め</button>
+      <button data-v="normal" class="on">普段どおり</button>
+      <button data-v="less" class="">少なめ</button>
+    </div>
     <div class="sheet-actions">
       <button class="btn ghost" data-act="close-sheet">キャンセル</button>
       <button class="btn primary" data-act="hd-generate">提案を見る</button>
     </div>`);
 }
 
-function sheetHitodanrakuPreview(fromTime){
-  const { gaps, plan } = planHitodanraku(state.date, timeKey(fromTime));
+function sheetHitodanrakuPreview(fromTime, intensity){
+  const { gaps, plan } = planHitodanraku(state.date, timeKey(fromTime), intensity);
   if(!gaps.length || !gaps.some(g=>g.end>g.start)){
     openSheet(`<h2>ひと段落</h2>
       <p class="sheet-sub">${esc(fromTime)}〜25:00の間に空き時間がありませんでした。</p>
@@ -4225,18 +4260,18 @@ function sheetHitodanrakuPreview(fromTime){
   }
   if(!plan.length){
     openSheet(`<h2>ひと段落</h2>
-      <p class="sheet-sub">提案できるスキル系タスクがありませんでした（対象タスクが無い、または今日ぶんが残っていません）。</p>
+      <p class="sheet-sub">提案できるスキル系タスクがありませんでした（対象タスクが無い、今日ぶんが残っていない、またはすでに今日のこなせる量に達しています）。</p>
       <div class="sheet-actions"><button class="btn primary" data-act="close-sheet">閉じる</button></div>`);
     return;
   }
   openSheet(`<h2>ひと段落 — 提案</h2>
-    <p class="sheet-sub">${esc(fromTime)}〜25:00の空き時間に、後回し度の高い順で詰めました。チェックを外せば除外できます。</p>
+    <p class="sheet-sub">${esc(fromTime)}〜25:00の空き時間に、注力中・後回し度の高い順で、いつもこなせている量を目安に詰めました。チェックを外せば除外できます。</p>
     <div class="tasklist" id="hdList">
       ${plan.map(p => `
         <label class="cand hd-cand" data-taskid="${p.task.id}" data-start="${p.start}" data-min="${p.min}">
           <input type="checkbox" data-f="sel" checked>
           <div style="flex:1">
-            <div class="cd-name">${esc(p.task.name)}</div>
+            <div class="cd-name">${esc(p.task.name)}${focusChip(p.task)}</div>
             <div class="cd-meta">${esc(p.start)}〜${esc(endFromDur(p.start, p.min))}・${fmtDur(p.min)}</div>
           </div>
         </label>`).join("")}
@@ -4429,6 +4464,16 @@ function sheetTask(taskId){
         <button data-v="skill" class="${(t?.rtype||"routine")==="skill"?"on":""}">スキル</button>
       </div>
       </div>
+      <!-- v3.221: 「ひと段落」の提案優先度に使う「注力中」指定。スキルのみ
+           対象（ルーティンは期限の無い継続型の中でも「ひと段落」の対象外
+           なので出さない）。rtype切り替え時の表示/反映は.radio-row汎用
+           トグル（下のクリックハンドラ）に数行追記して行う。 -->
+      <div id="tkFocusWrap" style="${(t?.rtype||"routine")==="skill"?"":"display:none"}">
+        <label class="fld" style="display:flex;align-items:center;gap:8px;margin-top:14px">
+          <input type="checkbox" id="tkFocus" ${t?.focus?"checked":""} style="width:18px;height:18px;flex:none">
+          <span>注力中（「ひと段落」の提案で優先的に空き時間へ配置する）</span>
+        </label>
+      </div>
       <label class="fld"><span>ポイント（任意・連携アプリ用。この継続タスク1回ぶんの負荷の目安）</span>
         <input type="number" id="tkPoints" class="short" inputmode="numeric" value="${t?.weight ?? 10}" min="0" placeholder="10">
       </label>
@@ -4522,6 +4567,9 @@ function saveTaskFromForm(id){
     const ft = document.querySelector("#tkFreq button.on")?.dataset.v || "daily";
     freq = ft==="irregular" ? { type:"irregular" } : { type:"daily" };
   }
+  // v3.221: 「ひと段落」の優先度に使う「注力中」。スキル以外では意味を持たない
+  // ので常にfalseにする（ルーティンへ切り替えた場合に古い値が残らないように）。
+  const focus = (kind==="repeat" && rtype==="skill") ? !!document.getElementById("tkFocus")?.checked : false;
   // v3.181: MyQuest連携用の「負荷の重み」。完了型は3択（5/10/15、既定5）、
   // 継続型は自由入力の整数（既定10、上下限なし）——どちらも最終的には
   // 同じt.weight（整数）に収まる。
@@ -4536,13 +4584,13 @@ function saveTaskFromForm(id){
   if(id){
     t = db.tasks.find(x=>x.id===id);
     const prevKey = t.kind==="repeat" ? (t.rtype||"routine") : null;
-    Object.assign(t, { name, kind, estMin, category:cat, freq, note, due, duePrec, prio, startDate, startPrec, rtype, weight });
+    Object.assign(t, { name, kind, estMin, category:cat, freq, note, due, duePrec, prio, startDate, startPrec, rtype, weight, focus });
     // v3.202: 継続型のまま種類（ルーティン/スキル）が変わった場合は、
     // 元のグループでのt.orderが別グループでは無意味なので、移った先の
     // グループの末尾に送る（新規タスクと同じ扱い）。
     if(kind==="repeat" && prevKey !== (rtype||"routine")) t.order = null;
   } else {
-    t = { id:uid(), name, kind, freq, estMin, category:cat, note, due, duePrec, prio, startDate, startPrec, rtype, weight, done:false, createdAt:todayStr() };
+    t = { id:uid(), name, kind, freq, estMin, category:cat, note, due, duePrec, prio, startDate, startPrec, rtype, weight, focus, done:false, createdAt:todayStr() };
     db.tasks.push(t);
   }
   if(kind==="repeat" && t.order==null){
@@ -4666,9 +4714,10 @@ document.addEventListener("click", e=>{
     case "open-hitodanraku": closeFab(); sheetHitodanraku(); break;
     case "hd-generate": {
       const time = document.getElementById("hdTime")?.value || fmtNowTime();
+      const intensity = document.querySelector("#hdIntensity button.on")?.dataset.v || "normal";
       db.dayMeta[state.date] = Object.assign({}, db.dayMeta[state.date], { hitodanrakuAt: time });
       save();
-      sheetHitodanrakuPreview(time);
+      sheetHitodanrakuPreview(time, intensity);
       break;
     }
     case "hd-confirm": {
@@ -5321,6 +5370,11 @@ document.addEventListener("click", e=>{
     if(dw) dw.style.display = isRepeat ? "none" : "";
     const pw = document.getElementById("tkPrioWrap");
     if(pw) pw.style.display = isRepeat ? "none" : "";
+  }
+  // v3.221: 「注力中」はスキルのみ対象なので、rtype切り替えで出し分ける
+  if(row.id==="tkRtype"){
+    const fw = document.getElementById("tkFocusWrap");
+    if(fw) fw.style.display = b.dataset.v==="skill" ? "" : "none";
   }
   // 期限／開始時期の粒度: 「日付」なら type=date、それ以外なら type=month に切り替える
   if(row.id==="tkStartPrec"){

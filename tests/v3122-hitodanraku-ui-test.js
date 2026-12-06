@@ -110,6 +110,8 @@ ok("FAB menu includes a 'ひと段落' button wired to open-hitodanraku", fabHtm
 // -------- open-hitodanraku でシートが開く --------
 dispatchClick("open-hitodanraku");
 ok("open-hitodanraku opens the time-entry sheet with a time input", sheetEl.innerHTML.includes('id="hdTime"'));
+// v3.221: 「今日の調子」強度セレクタが出る
+ok("the time-entry sheet includes the intensity selector with all 3 choices", sheetEl.innerHTML.includes('id="hdIntensity"') && sheetEl.innerHTML.includes("多め") && sheetEl.innerHTML.includes("普段どおり") && sheetEl.innerHTML.includes("少なめ"));
 
 // -------- キャンセルしても dayMeta に変更が入らない（案A: 生成した時だけ保存） --------
 T.db.dayMeta = {};
@@ -126,6 +128,9 @@ elStore.hdTime.value = "20:00";
 dispatchClick("hd-generate");
 ok("hd-generate records the entered time into dayMeta for today", T.db.dayMeta[TODAY] && T.db.dayMeta[TODAY].hitodanrakuAt === "20:00");
 ok("hd-generate opens the preview sheet listing the candidate", sheetEl.innerHTML.includes("スキルA") && sheetEl.innerHTML.includes('id="hdList"'));
+// 注: 説明文（sheet-sub）自体に「注力中」という語が出るため、ここでは
+// 個別タスクのバッジ（ti-focusクラス）の有無で判定する。
+ok("a non-focus candidate shows no 注力中 badge in the preview", !sheetEl.innerHTML.includes("ti-focus"));
 
 // -------- 空き時間なし・候補なしの案内分岐 --------
 T.db.dayMeta = {};
@@ -178,6 +183,20 @@ ok("editing an existing freeBlock marker shows the checkbox pre-checked", sheetE
 elStore.mkFree.checked = false;
 dispatchClick("save-marker", { id: markerId });
 ok("unchecking and re-saving updates freeBlock to false", T.db.occurrences[0].freeBlock===false);
+
+// ============================================================
+// v3.221: 注力中のタスクは提案一覧に「注力中」バッジが出る
+// （既存シーケンスの後ろに置き、db.tasks/db.occurrencesの差し替えが
+//   それより前のアサーションに影響しないようにする）
+// ============================================================
+T.db.tasks = [
+  { id:"skillFocus", name:"注力スキル", kind:"repeat", rtype:"skill", freq:{type:"daily"}, estMin:15, createdAt:"1", focus:true },
+];
+T.db.occurrences = [];
+T.db.dayMeta = {};
+elStore.hdTime.value = "20:00";
+dispatchClick("hd-generate");
+ok("a focus:true candidate shows the 注力中 badge in the preview", sheetEl.innerHTML.includes("注力スキル") && sheetEl.innerHTML.includes("ti-focus"));
 
 console.log(fail === 0 ? "\nALL PASS" : `\n${fail} FAILURES`);
 process.exit(fail ? 1 : 0);
