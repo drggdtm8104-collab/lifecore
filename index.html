@@ -1224,7 +1224,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.219";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.220";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
@@ -4783,28 +4783,10 @@ document.addEventListener("click", e=>{
     }
     // v3.219: 「登録して続行」画面のもう一方のボタン。quick-run-confirmと
     // 同じく、その場で完了ずみのoccurrenceを1件作る（aoStart/aoEnd/aoNote
-    // を参照する点だけが違う——画面自体を1つに統合したのでこちらから直接
-    // 読む）。
+    // を参照する点だけが違う——commitDoneOccurrence()に共通化済み）。
     case "add-today-done": {
       const t = db.tasks.find(x=>x.id===id); if(!t) break;
-      const st = document.getElementById("aoStart")?.value || null;
-      let pm = null;
-      if(st){
-        const end = (document.getElementById("aoEnd")?.value || "").trim();
-        let m = end ? durFromEnd(st, end) : null;
-        if(m === 0) m = null;
-        pm = m;
-      }
-      const note = (document.getElementById("aoNote")?.value || "").trim();
-      const d = todayStr();
-      const o = { id:uid(), taskId:t.id, date:d, plannedStart:st, plannedMin:pm,
-        actualMin: pm || t.estMin || 0, status:"done", doneAt: stamp(d),
-        adhoc:true, title:null, note };
-      db.occurrences.push(o);
-      if(t.kind==="single") t.done = true;
-      save(); closeSheet(); render();
-      sendTaskEvent(o, "task.completed");
-      toast("実行を記録しました");
+      commitDoneOccurrence(t, "aoStart", "aoEnd", "aoNote");
       break;
     }
     case "add-today-pick": sheetTodayPick(); break;
@@ -4962,28 +4944,7 @@ document.addEventListener("click", e=>{
     // cardHTML側の表示、これまで使われていなかった）が付くようにする。
     case "quick-run-confirm": {
       const t = db.tasks.find(x=>x.id===id); if(!t) break;
-      const st = document.getElementById("qrStart").value || null;
-      let pm = null;
-      if(st){
-        const end = (document.getElementById("qrEnd").value||"").trim();
-        let m = end ? durFromEnd(st, end) : null;
-        if(m === 0) m = null;
-        pm = m;
-      }
-      const note = (document.getElementById("qrNote").value||"").trim();
-      const d = todayStr();
-      const o = { id:uid(), taskId:t.id, date:d, plannedStart:st, plannedMin:pm,
-        actualMin: pm || t.estMin || 0, status:"done", doneAt: stamp(d),
-        adhoc:true, title:null, note };
-      db.occurrences.push(o);
-      // v3.198: 完了型タスクでは、他の完了経路（toggle-occ-doneの完了側）と
-      // 同じく t.done=true にする——これが無いとタスクタブの完了型一覧
-      // （singlesOpen = !t.done）からこのタスクが消えず、既に完了したのに
-      // 一覧に残り続けてしまう。
-      if(t.kind==="single") t.done = true;
-      save(); closeSheet(); render();
-      sendTaskEvent(o, "task.completed");
-      toast("実行を記録しました");
+      commitDoneOccurrence(t, "qrStart", "qrEnd", "qrNote");
       break;
     }
 
@@ -5632,6 +5593,34 @@ function todaysTimedTasks(){
     .filter(o => o.date===t && !o.plan && o.status!=="done" && o.plannedStart)
     .map(o => ({ id:o.id, name:occName(o), time:o.plannedStart }))
     .filter(x => x.name);
+}
+
+// v3.219で追加した2つの「その場で完了にする」入口（「直接実行」の
+// quick-run-confirmと、「登録して続行」のadd-today-done）が同じ処理を
+// 複製していたため共通化。startId/endId/noteIdだけが画面ごとに違う。
+function commitDoneOccurrence(t, startId, endId, noteId){
+  const st = document.getElementById(startId)?.value || null;
+  let pm = null;
+  if(st){
+    const end = (document.getElementById(endId)?.value || "").trim();
+    let m = end ? durFromEnd(st, end) : null;
+    if(m === 0) m = null;
+    pm = m;
+  }
+  const note = (document.getElementById(noteId)?.value || "").trim();
+  const d = todayStr();
+  const o = { id:uid(), taskId:t.id, date:d, plannedStart:st, plannedMin:pm,
+    actualMin: pm || t.estMin || 0, status:"done", doneAt: stamp(d),
+    adhoc:true, title:null, note };
+  db.occurrences.push(o);
+  // v3.198: 完了型タスクでは、他の完了経路（toggle-occ-doneの完了側）と
+  // 同じく t.done=true にする——これが無いとタスクタブの完了型一覧
+  // （singlesOpen = !t.done）からこのタスクが消えず、既に完了したのに
+  // 一覧に残り続けてしまう。
+  if(t.kind==="single") t.done = true;
+  save(); closeSheet(); render();
+  sendTaskEvent(o, "task.completed");
+  toast("実行を記録しました");
 }
 
 // v3.167: タスクの完了・取り消しを、別の自作アプリ「MyQuest」へ知らせる連携。
