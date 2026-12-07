@@ -535,11 +535,12 @@
        （v3.226時点は.icon-btnと同じ控えめな配色だったが反転させた）
      - z-indexを.qnote-panelより上にし、パネルを開いていても常に
        このボタンが前面に出て押せるようにした——これにより「開く」も
-       「閉じる」も常にこのボタン1つで行える（パネル内の「閉じる」ボタンは
-       従来通り残すが、必須ではなくなる）。
+       「閉じる」も常にこのボタン1つで行える。
      v3.234: 他のFABボタン（.fab/.fab-menu）と同じ45に値を揃えた
        （v3.231時点では41で、他のFABより高かった——「ボタンは全部同じ
-       最前面の階層」という今回の指示に合わせて統一した）。 */
+       最前面の階層」という今回の指示に合わせて統一した）。
+     v3.236: このボタン1つで開閉できる以上、パネル内の「閉じる」ボタンは
+       不要との指摘で削除した（qnote-headはラベル表示のみになった）。 */
   .fab-note{
     position:absolute;right:72px;bottom:calc(64px + env(safe-area-inset-bottom,0));z-index:45;
     width:48px;height:48px;border-radius:15px;
@@ -1335,7 +1336,6 @@
   <div class="qnote-panel" id="qnotePanel" hidden>
     <div class="qnote-head">
       <span id="qnoteLabel">メモ</span>
-      <button type="button" class="btn ghost tiny" data-act="close-qnote">閉じる</button>
     </div>
     <textarea id="qnoteArea" placeholder="ちょっとしたメモを書けます（自動で保存されます）"></textarea>
   </div>
@@ -1389,7 +1389,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.235";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.236";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
@@ -4913,7 +4913,6 @@ document.addEventListener("click", e=>{
       }
       break;
     }
-    case "close-qnote": closeQNote(); break;
     case "open-today-pick": closeFab(); sheetTodayPick(); break;
     case "open-marker": closeFab(); sheetMarker(null); break;
     case "open-hitodanraku": closeFab(); sheetHitodanraku(); break;

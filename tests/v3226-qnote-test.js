@@ -206,8 +206,11 @@ dispatchInput("qnoteArea", "買い物に行く");
 ok("typing into qnoteArea updates db.dayMeta[date].quickNote immediately", T.db.dayMeta[today].quickNote === "買い物に行く");
 
 // --- closing hides the panel again ---
-dispatchClick("close-qnote");
-ok("close-qnote hides the panel", getEl("qnotePanel").hidden === true);
+// v3.236: the panel's own 閉じる button was removed on request (the fab
+// toggle button already opens/closes it, so a second close button was
+// redundant) — closing is now only reachable via the toggle button.
+dispatchClick("toggle-qnote");
+ok("tapping toggle-qnote while open closes the panel again", getEl("qnotePanel").hidden === true);
 
 // --- re-opening a day with no saved note starts blank, not leftover text ---
 getEl("qnoteArea").value = "stale";
@@ -215,14 +218,9 @@ delete T.db.dayMeta[today];
 dispatchClick("toggle-qnote");
 ok("opening again with no saved note for the date starts with an empty textarea", getEl("qnoteArea").value === "");
 
-// --- tapping the toggle button again (instead of 閉じる) also closes it ---
-dispatchClick("toggle-qnote");
-ok("tapping toggle-qnote while open closes it", getEl("qnotePanel").hidden === true);
-
 // --- a quick note is per viewed date, not a single global field ---
-dispatchClick("toggle-qnote");
 dispatchInput("qnoteArea", "今日ぶん");
-dispatchClick("close-qnote");
+dispatchClick("toggle-qnote");
 ok("note for today was saved under today's date key", T.db.dayMeta[today].quickNote === "今日ぶん");
 const otherDay = "2026-01-05";
 ok("no note bled into an unrelated date", !T.db.dayMeta[otherDay]);
