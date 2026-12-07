@@ -1243,7 +1243,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.224";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.225";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
@@ -3773,8 +3773,8 @@ function renderSettings(){
   html += setCard("appearance", "外観", ()=>
     `<p>背景の色。</p>
      <div class="seg" style="flex-wrap:wrap">
-       ${[["dark","ダーク"],["light","ライト"],["sand","サンド"],["rosegrey","ローズグレー"],
-          ["navy","ネイビー"],["forest","フォレスト"],["warmgrey","ウォームグレー"]].map(([v,l])=>
+       ${[["dark","ダーク"],["navy","ネイビー"],["forest","フォレスト"],["warmgrey","ウォームグレー"],
+          ["light","ライト"],["sand","サンド"],["rosegrey","ローズグレー"]].map(([v,l])=>
          `<button class="${(THEMES.includes(settings().theme)?settings().theme:"dark")===v?"on":""}" data-act="set-theme" data-v="${v}">${l}</button>`).join("")}
      </div>`);
 
