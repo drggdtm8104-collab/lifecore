@@ -470,13 +470,23 @@
   }
 
   /* ---------- FAB (absolute inside the app frame) ---------- */
+  /* v3.234: レイヤー（z-index）の階層を明文化。下から
+     (1) タイムライン等の通常コンテンツ（指定なし＝auto、一番下）
+     (2) .qnote-panel（メモの差し込みページ、z-index:40）
+     (3) FABボタン群——.fab/.fab-menu/.fab-top/.fab-note 全部（44〜45）
+     の3段。v3.231で.fab-noteだけ(41)を.qnote-panel(40)より上にしたが、
+     他のFAB（.fab/.fab-menu=30、.fab-top=29）は直していなかったため、
+     「ボタンは全部最前面」になっていなかった——4つとも.qnote-panelより
+     上の階層に揃えた（.fab-topだけ従来通り他のFABより1段低いままにして
+     いるのは、fab-menuが開いている間はfab-topを使わない、という既存の
+     設計上の理由によるもので変更していない）。 */
   /* v3.110: bottom値が固定pxだった。.tabbarは env(safe-area-inset-bottom) の
      ぶんだけ高さが伸びる（ホームインジケーターのある実機で顕著）が、この
      固定値はそれを考慮していなかったため、自前ホスト後に実機（Artifactの
      ラッパー内では起きなかった）で＋ボタンがタブバーに埋もれる不具合が
      出た。.tabbarと同じ分だけ底上げする。 */
   .fab{
-    position:absolute;right:14px;bottom:calc(64px + env(safe-area-inset-bottom,0));z-index:30;
+    position:absolute;right:14px;bottom:calc(64px + env(safe-area-inset-bottom,0));z-index:45;
     width:48px;height:48px;border-radius:15px;
     background:var(--primary);color:var(--on-primary);
     display:grid;place-items:center;
@@ -484,7 +494,7 @@
   }
   .fab svg{width:20px;height:20px}
   .fab-menu{
-    position:absolute;right:14px;bottom:calc(120px + env(safe-area-inset-bottom,0));z-index:30;
+    position:absolute;right:14px;bottom:calc(120px + env(safe-area-inset-bottom,0));z-index:45;
     display:flex;flex-direction:column;gap:8px;align-items:flex-end;
   }
   /* v3.112: .fab/.fab-menu が自前で display:grid/flex を指定していたため、
@@ -499,7 +509,7 @@
      閉じている時にしか上移動は使わないため）。.icon-btnもdisplay:grid
      なので、.fab同様に[hidden]を明示的に上書きする必要がある。 */
   .fab-top{
-    position:absolute;right:14px;bottom:calc(120px + env(safe-area-inset-bottom,0));z-index:29;
+    position:absolute;right:14px;bottom:calc(120px + env(safe-area-inset-bottom,0));z-index:44;
   }
   .fab-top[hidden]{ display:none; }
   /* v3.226: 「ちょこっとメモ」用。＋ボタン(.fab)と同じ大きさ・位置の作りで
@@ -508,12 +518,15 @@
      同じように最前面に置いて、開け閉めをそこでする仕様に」との指摘。
      - 配色を.fabと同じ塗り（primary地にon-primaryのアイコン、枠なし）に。
        （v3.226時点は.icon-btnと同じ控えめな配色だったが反転させた）
-     - z-indexを.qnote-panel（40）より上にし、パネルを開いていても常に
+     - z-indexを.qnote-panelより上にし、パネルを開いていても常に
        このボタンが前面に出て押せるようにした——これにより「開く」も
        「閉じる」も常にこのボタン1つで行える（パネル内の「閉じる」ボタンは
-       従来通り残すが、必須ではなくなる）。 */
+       従来通り残すが、必須ではなくなる）。
+     v3.234: 他のFABボタン（.fab/.fab-menu）と同じ45に値を揃えた
+       （v3.231時点では41で、他のFABより高かった——「ボタンは全部同じ
+       最前面の階層」という今回の指示に合わせて統一した）。 */
   .fab-note{
-    position:absolute;right:72px;bottom:calc(64px + env(safe-area-inset-bottom,0));z-index:41;
+    position:absolute;right:72px;bottom:calc(64px + env(safe-area-inset-bottom,0));z-index:45;
     width:48px;height:48px;border-radius:15px;
     background:var(--primary);color:var(--on-primary);
     display:grid;place-items:center;
@@ -1358,7 +1371,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.233";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.234";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */

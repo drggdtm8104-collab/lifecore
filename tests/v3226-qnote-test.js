@@ -152,6 +152,15 @@ ok("fab-note is now filled like .fab (primary background, on-primary icon, no bo
 const fabNoteZ = fabNoteRule && Number((fabNoteRule[1].match(/z-index:(\d+)/) || [])[1]);
 const qnoteZ = qnoteRule && Number((qnoteRule[1].match(/z-index:(\d+)/) || [])[1]);
 ok("fab-note sits above the qnote panel in stacking order (stays tappable while open)", Number.isFinite(fabNoteZ) && Number.isFinite(qnoteZ) && fabNoteZ > qnoteZ);
+// v3.234: "fix the layer order: from the bottom, timeline, memo panel, FAB
+// buttons (all of them)" — v3.231 only raised .fab-note above the panel;
+// .fab/.fab-menu/.fab-top were still below it (30/30/29 vs the panel's 40).
+// All FAB-family buttons must now sit above the panel, not just fab-note.
+const fabRule = html.match(/\.fab\{([^}]*)\}/);
+const fabMenuRule = html.match(/\.fab-menu\{([^}]*)\}/);
+const fabTopRule = html.match(/\.fab-top\{([^}]*)\}/);
+const z = r => r && Number((r[1].match(/z-index:(\d+)/) || [])[1]);
+ok("every FAB-family button (.fab/.fab-menu/.fab-top/.fab-note) sits above the qnote panel", [fabRule,fabMenuRule,fabTopRule,fabNoteRule].every(r => Number.isFinite(z(r)) && z(r) > qnoteZ));
 // v3.232: that z-index comparison only matters if both elements share the
 // same stacking context. .app (position:fixed) creates its own stacking
 // context, so a z-index set on a descendant (.fab-note) could never win
