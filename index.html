@@ -508,9 +508,14 @@
     box-shadow:var(--shadow);
     /* v3.204: 項目ごとに文言の長さが違うとボタン幅がバラバラだったため、
        一番長い「ToDoリストに追加」（実測130.2px）+余白で幅を固定し、
-       短い項目は中央寄せにして揃える。 */
-    width:134px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+       短い項目は中央寄せにして揃える。v3.222: アイコン追加にあわせて
+       行内レイアウトに変更——アイコン＋文言を左詰めで並べる（中央寄せは
+       アイコンの無い頃の調整なので、アイコンができた今はもう不要）。 */
+    width:150px;display:flex;align-items:center;gap:8px;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   }
+  .fab-menu button svg{width:17px;height:17px;flex:none;color:var(--primary)}
+  .fab-menu button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
   /* ---------- toast ---------- */
   #toast{
@@ -1233,7 +1238,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.221";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.222";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
@@ -2767,6 +2772,14 @@ const TPL_ADD_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
    （四隅のカギ括弧＝「拡大して表示」の意味。v3.151では文字で「拡大」と
    出していたが、指摘によりマークに変更） */
 const NOTE_EXPAND_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>`;
+/* v3.222: ＋ボタンのメニュー項目に見分けやすいアイコンを追加。
+   「ToDoリストに追加」＝チェックボックス＋、「予定を追加」＝時計＋
+   （同じ＋バッジで「追加」を揺らさず、本体の形だけでタスク／予定を
+   区別する）。「ひと段落」＝コーヒーカップ（休憩・一息つくイメージ、
+   ユーザー選定）。 */
+const FAB_TASK_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="13" height="13" rx="3"/><path d="M6.5 14l2.3 2.3L13 11.5"/><path d="M19.5 2v7M16 5.5h7"/></svg>`;
+const FAB_PLAN_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.5" cy="13.5" r="6.5"/><path d="M9.5 10v3.5l2.5 1.5"/><path d="M19.5 2v7M16 5.5h7"/></svg>`;
+const FAB_HD_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9h12v5.5A4.5 4.5 0 0 1 12.5 19h-3A4.5 4.5 0 0 1 5 14.5V9z"/><path d="M17 10.5h1.5a2 2 0 0 1 0 4H17"/><path d="M9 6c0-1.2 1.4-1.2 1.4-2.4M13 6c0-1.2 1.4-1.2 1.4-2.4"/></svg>`;
 
 function renderHeader(){
   if(state.tab==="today"){
@@ -5524,9 +5537,9 @@ function toast(msg){
 /* FAB menu */
 function openFab(){
   FABM.innerHTML = `
-    <button data-act="open-today-pick">ToDoリストに追加</button>
-    <button data-act="open-marker">予定を追加</button>
-    <button data-act="open-hitodanraku">ひと段落</button>`;
+    <button data-act="open-today-pick">${FAB_TASK_ICON}<span>ToDoリストに追加</span></button>
+    <button data-act="open-marker">${FAB_PLAN_ICON}<span>予定を追加</span></button>
+    <button data-act="open-hitodanraku">${FAB_HD_ICON}<span>ひと段落</span></button>`;
   FABM.hidden = false;
   FAB.querySelector("svg").style.transform = "rotate(45deg)";
 }
