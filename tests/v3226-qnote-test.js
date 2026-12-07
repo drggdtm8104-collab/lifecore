@@ -3,6 +3,9 @@ const vm = require("vm");
 const path = require("path");
 
 const src = fs.readFileSync(path.join(__dirname, "app.js"), "utf8");
+// CSS lives only in index.html — app.js (extracted from the inline <script>
+// only) never contains it, so the one CSS-based assertion below reads this.
+const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
 
 let fail = 0;
 function ok(name, cond){
@@ -109,6 +112,12 @@ ok("a click listener was registered at load (dispatch wiring present)", clickLis
 //     sandbox doesn't run the real render() against live DOM refs cheaply) ---
 ok("source gates fabNote to the today tab", src.includes('FABNOTE.hidden = state.tab!=="today"'));
 ok("source closes the qnote panel when leaving the today tab", src.includes('if(state.tab!=="today" && !QNOTE.hidden) closeQNote();'));
+// v3.227: panel's bottom offset clears the tab bar (same calc as .fab) so the
+// tab bar stays visible instead of being covered by the panel.
+const qnoteRule = html.match(/\.qnote-panel\{([^}]*)\}/);
+ok("qnote-panel CSS rule exists", !!qnoteRule);
+ok("qnote-panel CSS bottom offset clears the tab bar (matches .fab's offset)", !!qnoteRule && /bottom:calc\(64px \+ env\(safe-area-inset-bottom,0\)\)/.test(qnoteRule[1]));
+ok("no auto-focus call left on the qnote textarea", !src.includes("QNOTE_AREA.focus()"));
 
 // --- opening the panel loads today's saved note, if any ---
 // (mkEl() defaults `hidden` to false; the real markup starts with the
@@ -118,7 +127,9 @@ T.db.dayMeta[today] = { quickNote: "前回のメモ" };
 dispatchClick("toggle-qnote");
 ok("toggle-qnote unhides the qnote panel", getEl("qnotePanel").hidden === false);
 ok("toggle-qnote loads the saved quickNote for the viewed date", getEl("qnoteArea").value === "前回のメモ");
-ok("toggle-qnote focuses the textarea", getEl("qnoteArea").focusCalled === true);
+// v3.227: auto-focusing on open made mobile browsers pop the keyboard
+// immediately, visibly shifting the whole screen — removed on request.
+ok("toggle-qnote does NOT auto-focus the textarea (would pop the mobile keyboard)", !getEl("qnoteArea").focusCalled);
 
 // --- typing updates db immediately (debounced save happens separately) ---
 dispatchInput("qnoteArea", "買い物に行く");

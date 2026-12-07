@@ -1156,22 +1156,41 @@
   @keyframes rise{from{transform:translate(-50%,18px);opacity:.6}to{transform:translate(-50%,0);opacity:1}}
   .sheet-grip{width:36px;height:4px;border-radius:2px;background:var(--hairline);margin:8px auto 6px}
 
-  /* ---------- quick note panel (v3.226, お試し) ---------- */
-  /* .sheetなどと違い全面を覆う背景(-bg)を作らない。画面下から高さ約半分だけ
-     上がってくる見た目で、覆っていない上側はタイムテーブルのスクロールを
-     邪魔しない（タップで閉じる手段が無い＝「閉じる」ボタン必須、という
-     トレードオフだが、今回の指示はこの見た目を明確に求めている）。 */
+  /* ---------- quick note panel (v3.226〜, お試し) ---------- */
+  /* .sheetなどと違い全面を覆う背景(-bg)を作らない。覆っていない上側はタイム
+     テーブルのスクロールを邪魔しない（タップで閉じる手段が無い＝「閉じる」
+     ボタン必須、というトレードオフだが、今回の指示はこの見た目を明確に
+     求めている）。
+     v3.227: 3点の見た目の指摘を受けて調整。
+     (1) bottom:0だと.tabbar（下タブ）まで覆ってしまっていた——.fabと同じ
+     「タブバーの高さぶん底上げする」計算(64px+safe area)を流用し、
+     パネルの下端がタブバーのすぐ上から始まるようにした（タブバー自体は
+     常に見える）。
+     (2) 開くときにQNOTE_AREA.focus()を呼んでいたため、モバイルで即キーボードが
+     開き「画面全体が動く」ように見えていた——自動フォーカスをやめ、
+     ユーザーが自分でタップして書き始める形にした。
+     (3) 「メモの周りの太い枠」も、自動フォーカス直後に出ていた:focus-visible
+     の既定スタイル（outline 2px + offset 2px）が原因だった可能性が高い。
+     (2)でまず自動フォーカス自体を無くし、加えて狙って入力したときの見た目
+     も下のtextarea:focus-visibleで控えめにし、太い枠に見えないようにした。
+     合わせて、下から確実に「上がってくる」動きが見えるよう、18px程度の
+     ごく小さな移動だった共通の.rise（他のシート類で使用）ではなく、
+     自身の高さぶん（translateY(100%)）下から上がる専用アニメーションに
+     変更——transformだけの変化なので、ページ全体のレイアウトには影響しない。 */
   .qnote-panel{
-    position:fixed;left:50%;bottom:0;transform:translateX(-50%);
+    position:fixed;left:50%;
+    bottom:calc(64px + env(safe-area-inset-bottom,0));
     width:100%;max-width:480px;
-    height:50vh;min-height:260px;max-height:62vh;
+    height:50vh;min-height:260px;max-height:58vh;
     background:var(--ground);
     border-radius:18px 18px 0 0;border-top:1px solid var(--hairline);
     box-shadow:0 -6px 20px rgba(22,32,29,.2);
     z-index:40;display:flex;flex-direction:column;
-    padding:12px 16px calc(14px + env(safe-area-inset-bottom,0));
-    animation:rise .22s cubic-bezier(.2,.7,.3,1);
+    padding:12px 16px 14px;
+    transform:translate(-50%,0);
+    animation:qnoteRise .24s cubic-bezier(.2,.7,.3,1);
   }
+  @keyframes qnoteRise{from{transform:translate(-50%,100%)}to{transform:translate(-50%,0)}}
   .qnote-panel[hidden]{ display:none; }
   .qnote-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;flex:none}
   .qnote-head span{font-family:var(--font-display);font-weight:600;font-size:14px}
@@ -1180,6 +1199,7 @@
     background:var(--surface);color:var(--ink);padding:10px 12px;
     font-size:13.5px;line-height:1.6;font-family:inherit;
   }
+  .qnote-panel textarea:focus-visible{ outline:none;border-color:var(--primary); }
   .sheet h2{font-family:var(--font-display);font-weight:600;font-size:16px;margin:6px 2px 4px}
   .sheet-sub{font-size:12px;color:var(--muted);margin:0 2px 8px}
   /* スクロールしても常に見えるシートの見出し行（タイトル＋キャンセル／保存） */
@@ -1297,7 +1317,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.226";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.227";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
@@ -4799,8 +4819,10 @@ document.addEventListener("click", e=>{
         closeFab();
         QNOTE_LABEL.textContent = state.date===todayStr() ? "今日のメモ" : fmtDateJP(state.date) + "のメモ";
         QNOTE_AREA.value = (db.dayMeta[state.date] && db.dayMeta[state.date].quickNote) || "";
+        // v3.227: 開いた瞬間に自動フォーカスすると、モバイルで即キーボードが
+        // 開いて画面全体が動いて見えていた——指摘によりやめ、タップで
+        // 書き始める形にした。
         QNOTE.hidden = false;
-        QNOTE_AREA.focus();
       } else {
         closeQNote();
       }
