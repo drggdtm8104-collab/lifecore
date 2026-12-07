@@ -1179,7 +1179,12 @@
      変更——transformだけの変化なので、ページ全体のレイアウトには影響しない。 */
   .qnote-panel{
     position:fixed;left:50%;
-    bottom:calc(64px + env(safe-area-inset-bottom,0));
+    /* v3.228: calc(64px + ...)はタブバーの実際の高さと数px食い違い、
+       タブバーとの間に隙間が見えていた——「丁度にして」との指摘で、
+       開く際にJS側でタブバーの実測高さ(offsetHeight)をそのままbottomに
+       inline指定するようにした（toggle-qnote参照）。ここは万一JSが
+       効かなかった場合の保険の既定値。 */
+    bottom:64px;
     width:100%;max-width:480px;
     height:50vh;min-height:260px;max-height:58vh;
     background:var(--ground);
@@ -1194,12 +1199,16 @@
   .qnote-panel[hidden]{ display:none; }
   .qnote-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;flex:none}
   .qnote-head span{font-family:var(--font-display);font-weight:600;font-size:14px}
+  /* v3.228: 「まわりの枠の幅が邪魔」「予定の背景と同じ色に」との指摘で、
+     枠線は無くし、.span-bg--marker（タイムテーブルの予定の帯）と同じ
+     色合いの塗りに変更——枠で区切るのではなく色で見せる。 */
   .qnote-panel textarea{
-    flex:1;resize:none;border:1px solid var(--hairline);border-radius:10px;
-    background:var(--surface);color:var(--ink);padding:10px 12px;
+    flex:1;resize:none;border:none;border-radius:10px;
+    background:color-mix(in srgb,var(--partial) 14%,transparent);
+    color:var(--ink);padding:10px 12px;
     font-size:13.5px;line-height:1.6;font-family:inherit;
   }
-  .qnote-panel textarea:focus-visible{ outline:none;border-color:var(--primary); }
+  .qnote-panel textarea:focus-visible{ outline:none; }
   .sheet h2{font-family:var(--font-display);font-weight:600;font-size:16px;margin:6px 2px 4px}
   .sheet-sub{font-size:12px;color:var(--muted);margin:0 2px 8px}
   /* スクロールしても常に見えるシートの見出し行（タイトル＋キャンセル／保存） */
@@ -1317,7 +1326,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.227";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.228";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
@@ -4819,6 +4828,11 @@ document.addEventListener("click", e=>{
         closeFab();
         QNOTE_LABEL.textContent = state.date===todayStr() ? "今日のメモ" : fmtDateJP(state.date) + "のメモ";
         QNOTE_AREA.value = (db.dayMeta[state.date] && db.dayMeta[state.date].quickNote) || "";
+        // v3.228: 固定値calc(64px+safe area)だとタブバーの実際の高さと
+        // 数px食い違い、隙間が見えていた——タブバー要素の実測高さを
+        // そのままbottomに使い、常にぴったり隙間なく重なるようにする。
+        const tb = document.getElementById("tabbar");
+        if(tb) QNOTE.style.bottom = tb.offsetHeight + "px";
         // v3.227: 開いた瞬間に自動フォーカスすると、モバイルで即キーボードが
         // 開いて画面全体が動いて見えていた——指摘によりやめ、タップで
         // 書き始める形にした。

@@ -22,6 +22,7 @@ function mkEl(id){
     closest(){return null;}, focus(){ this.focusCalled = true; }, click(){},
     setAttribute(){}, removeAttribute(){}, getAttribute(){return null;},
     get innerHTML(){ return html; }, set innerHTML(v){ html = v; },
+    offsetHeight: id === "tabbar" ? 58 : 0,
   };
   el.querySelector = () => mkEl("");
   return el;
@@ -112,12 +113,20 @@ ok("a click listener was registered at load (dispatch wiring present)", clickLis
 //     sandbox doesn't run the real render() against live DOM refs cheaply) ---
 ok("source gates fabNote to the today tab", src.includes('FABNOTE.hidden = state.tab!=="today"'));
 ok("source closes the qnote panel when leaving the today tab", src.includes('if(state.tab!=="today" && !QNOTE.hidden) closeQNote();'));
-// v3.227: panel's bottom offset clears the tab bar (same calc as .fab) so the
-// tab bar stays visible instead of being covered by the panel.
 const qnoteRule = html.match(/\.qnote-panel\{([^}]*)\}/);
 ok("qnote-panel CSS rule exists", !!qnoteRule);
-ok("qnote-panel CSS bottom offset clears the tab bar (matches .fab's offset)", !!qnoteRule && /bottom:calc\(64px \+ env\(safe-area-inset-bottom,0\)\)/.test(qnoteRule[1]));
 ok("no auto-focus call left on the qnote textarea", !src.includes("QNOTE_AREA.focus()"));
+// v3.228: a hardcoded bottom offset left a visible gap above the tab bar on
+// real devices — the panel now measures the tab bar's actual rendered height
+// on each open and sets its own `bottom` to match exactly, no gap possible.
+ok("source measures the tab bar's real height on open (no hardcoded gap)", src.includes('QNOTE.style.bottom = tb.offsetHeight + "px"'));
+// v3.228: "surrounding frame width is in the way" / "make the memo area the
+// same color as a 予定's background" — textarea border removed, background
+// switched to the same tint the timeline uses for 予定 bands (.span-bg--marker).
+const qnoteTextareaRule = html.match(/\.qnote-panel textarea\{([^}]*)\}/);
+ok("qnote textarea CSS rule exists", !!qnoteTextareaRule);
+ok("qnote textarea has no border (was described as an obstructive frame)", !!qnoteTextareaRule && /border:\s*none/.test(qnoteTextareaRule[1]));
+ok("qnote textarea background matches the 予定 band tint (var(--partial) wash)", !!qnoteTextareaRule && qnoteTextareaRule[1].includes("color-mix(in srgb,var(--partial) 14%,transparent)"));
 
 // --- opening the panel loads today's saved note, if any ---
 // (mkEl() defaults `hidden` to false; the real markup starts with the
@@ -127,6 +136,7 @@ T.db.dayMeta[today] = { quickNote: "前回のメモ" };
 dispatchClick("toggle-qnote");
 ok("toggle-qnote unhides the qnote panel", getEl("qnotePanel").hidden === false);
 ok("toggle-qnote loads the saved quickNote for the viewed date", getEl("qnoteArea").value === "前回のメモ");
+ok("toggle-qnote sets bottom from the tab bar's measured offsetHeight (58 in this sandbox)", getEl("qnotePanel").style.bottom === "58px");
 // v3.227: auto-focusing on open made mobile browsers pop the keyboard
 // immediately, visibly shifting the whole screen — removed on request.
 ok("toggle-qnote does NOT auto-focus the textarea (would pop the mobile keyboard)", !getEl("qnoteArea").focusCalled);
