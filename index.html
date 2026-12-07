@@ -502,6 +502,18 @@
     position:absolute;right:14px;bottom:calc(120px + env(safe-area-inset-bottom,0));z-index:29;
   }
   .fab-top[hidden]{ display:none; }
+  /* v3.226: 「ちょこっとメモ」用。＋ボタン(.fab)と同じ大きさ・位置の作りで
+     左に並べるが、主操作（追加）と見分けられるよう塗りは.icon-btnと同じ
+     控えめな配色にする。 */
+  .fab-note{
+    position:absolute;right:72px;bottom:calc(64px + env(safe-area-inset-bottom,0));z-index:30;
+    width:48px;height:48px;border-radius:15px;
+    background:var(--surface);color:var(--primary);border:1px solid var(--hairline);
+    display:grid;place-items:center;
+    box-shadow:var(--shadow);
+  }
+  .fab-note svg{width:19px;height:19px}
+  .fab-note[hidden]{ display:none; }
   .fab-menu button{
     background:var(--surface);border:1px solid var(--hairline);
     border-radius:10px;padding:9px 12px;font-size:12.5px;font-weight:500;
@@ -1143,6 +1155,31 @@
   }
   @keyframes rise{from{transform:translate(-50%,18px);opacity:.6}to{transform:translate(-50%,0);opacity:1}}
   .sheet-grip{width:36px;height:4px;border-radius:2px;background:var(--hairline);margin:8px auto 6px}
+
+  /* ---------- quick note panel (v3.226, お試し) ---------- */
+  /* .sheetなどと違い全面を覆う背景(-bg)を作らない。画面下から高さ約半分だけ
+     上がってくる見た目で、覆っていない上側はタイムテーブルのスクロールを
+     邪魔しない（タップで閉じる手段が無い＝「閉じる」ボタン必須、という
+     トレードオフだが、今回の指示はこの見た目を明確に求めている）。 */
+  .qnote-panel{
+    position:fixed;left:50%;bottom:0;transform:translateX(-50%);
+    width:100%;max-width:480px;
+    height:50vh;min-height:260px;max-height:62vh;
+    background:var(--ground);
+    border-radius:18px 18px 0 0;border-top:1px solid var(--hairline);
+    box-shadow:0 -6px 20px rgba(22,32,29,.2);
+    z-index:40;display:flex;flex-direction:column;
+    padding:12px 16px calc(14px + env(safe-area-inset-bottom,0));
+    animation:rise .22s cubic-bezier(.2,.7,.3,1);
+  }
+  .qnote-panel[hidden]{ display:none; }
+  .qnote-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;flex:none}
+  .qnote-head span{font-family:var(--font-display);font-weight:600;font-size:14px}
+  .qnote-panel textarea{
+    flex:1;resize:none;border:1px solid var(--hairline);border-radius:10px;
+    background:var(--surface);color:var(--ink);padding:10px 12px;
+    font-size:13.5px;line-height:1.6;font-family:inherit;
+  }
   .sheet h2{font-family:var(--font-display);font-weight:600;font-size:16px;margin:6px 2px 4px}
   .sheet-sub{font-size:12px;color:var(--muted);margin:0 2px 8px}
   /* スクロールしても常に見えるシートの見出し行（タイトル＋キャンセル／保存） */
@@ -1192,8 +1229,25 @@
   <button class="icon-btn fab-top" id="fabTop" hidden aria-label="ページの先頭へ" data-act="scroll-top">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5h14"/><path d="M12 20V9M6.5 13.5 12 8l5.5 5.5"/></svg>
   </button>
+  <!-- v3.226: お試し機能「ちょこっとメモ」。＋ボタンの左に置く専用ボタン。
+       スケジュールタブ限定で表示（render()で制御）。 -->
+  <button class="fab-note" id="fabNote" hidden aria-label="ちょこっとメモ" data-act="toggle-qnote">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5h9l5 5V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1z"/><path d="M14 4.5V9h5"/><path d="M8.5 13.5h7M8.5 16.5h4.5"/></svg>
+  </button>
   <div class="fab-menu" id="fabMenu" hidden></div>
   <div id="toast" hidden></div>
+</div>
+<!-- v3.226: 「ちょこっとメモ」パネル。.sheetなどの既存モーダルとは違い、
+     全面を暗くする背景(-bg)を持たせない——画面半分くらいだけ下から
+     出し、覆っていない上側（タイムテーブル）は通常通りスクロールできる
+     ようにする、という指示による意図的な作り。閉じるのは明示的な
+     「閉じる」ボタンか、トグルボタンの再タップのみ。 -->
+<div class="qnote-panel" id="qnotePanel" hidden>
+  <div class="qnote-head">
+    <span id="qnoteLabel">メモ</span>
+    <button type="button" class="btn ghost tiny" data-act="close-qnote">閉じる</button>
+  </div>
+  <textarea id="qnoteArea" placeholder="ちょっとしたメモを書けます（自動で保存されます）"></textarea>
 </div>
 <div class="sheet-wrap" id="sheetWrap">
   <div class="sheet-bg" data-act="close-sheet"></div>
@@ -1243,7 +1297,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.225";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.226";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
@@ -2708,6 +2762,15 @@ const M = document.getElementById("main");
 const FAB = document.getElementById("fab");
 const FABM = document.getElementById("fabMenu");
 const FABTOP = document.getElementById("fabTop");
+const FABNOTE = document.getElementById("fabNote");
+const QNOTE = document.getElementById("qnotePanel");
+const QNOTE_AREA = document.getElementById("qnoteArea");
+const QNOTE_LABEL = document.getElementById("qnoteLabel");
+/* 「ちょこっとメモ」(v3.226): スケジュールタブで見ている日付(state.date)に
+   紐づく一言メモ。閉じるとき／入力の少し後にdb.dayMeta[date].quickNoteへ
+   保存する。開いている最中に日付やタブが変わった場合は、中身を書き換えず
+   そのまま閉じる（保存ずみの内容が消えることはない）。 */
+function closeQNote(){ flushNoteSave(); if(QNOTE) QNOTE.hidden = true; }
 
 /* appearance: v3.156で最終7択に確定（dark/light/sand/rosegrey/navy/forest/warmgrey） */
 const THEMES = ["dark","light","sand","rosegrey","navy","forest","warmgrey"];
@@ -2755,6 +2818,10 @@ function render(){
     FABTOP.hidden = !showFab;   // v3.151: 「ページの先頭へ」もFABと同じ条件で出す
     M.classList.toggle("has-fab", showFab);
     if(state.tab!=="today"){ FABM.hidden = true; }   // the FAB menu is a today-only thing
+    // v3.226: 「ちょこっとメモ」もスケジュールタブ限定。タブを離れたら
+    // パネルが開いていれば保存して閉じる。
+    FABNOTE.hidden = state.tab!=="today";
+    if(state.tab!=="today" && !QNOTE.hidden) closeQNote();
   }catch(e){ console.error("FAB visibility update failed", e); }
 }
 
@@ -4661,7 +4728,7 @@ document.addEventListener("click", e=>{
     case "day-step": {
       const nx = addDays(state.date, +v);
       if(+v > 0 && nx > addDays(todayStr(), MAX_AHEAD)) break;   // cap how far ahead
-      state.date = nx; closeFab(); render();
+      state.date = nx; closeFab(); closeQNote(); render();
       if(state.date===todayStr()) scrollToNow(); else M.scrollTop = 0;
       break;
     }
@@ -4680,7 +4747,7 @@ document.addEventListener("click", e=>{
     case "tasks-view": { state.tasksView = v; render(); M.scrollTop = 0; break; }
     case "notes-view": { state.notesView = v; render(); M.scrollTop = 0; break; }
     case "task-sort": { state.taskSort = v; render(); break; }
-    case "edit-day": state.tab = "today"; state.date = v; render(); M.scrollTop = 0; break;
+    case "edit-day": state.tab = "today"; state.date = v; closeQNote(); render(); M.scrollTop = 0; break;
     case "go-settings": state.tab="settings"; render(); M.scrollTop=0; break;
     case "scroll-top": M.scrollTop = 0; break;
     // v3.153: メモ欄のポップアウト編集。同じtextareaの中身を大きい画面
@@ -4727,6 +4794,19 @@ document.addEventListener("click", e=>{
     }
 
     case "fab-toggle": FABM.hidden ? openFab() : closeFab(); break;
+    case "toggle-qnote": {
+      if(QNOTE.hidden){
+        closeFab();
+        QNOTE_LABEL.textContent = state.date===todayStr() ? "今日のメモ" : fmtDateJP(state.date) + "のメモ";
+        QNOTE_AREA.value = (db.dayMeta[state.date] && db.dayMeta[state.date].quickNote) || "";
+        QNOTE.hidden = false;
+        QNOTE_AREA.focus();
+      } else {
+        closeQNote();
+      }
+      break;
+    }
+    case "close-qnote": closeQNote(); break;
     case "open-today-pick": closeFab(); sheetTodayPick(); break;
     case "open-marker": closeFab(); sheetMarker(null); break;
     case "open-hitodanraku": closeFab(); sheetHitodanraku(); break;
@@ -5495,7 +5575,7 @@ function readTplEditor(){
    or "保存". */
 document.addEventListener("focusout", e=>{
   const el = e.target;
-  if(el && (el.id === "noteBody" || el.id === "noteTitle" || el.id === "devMemoArea")){ flushNoteSave(); return; }
+  if(el && (el.id === "noteBody" || el.id === "noteTitle" || el.id === "devMemoArea" || el.id === "qnoteArea")){ flushNoteSave(); return; }
   if(!el || !el.closest || !el.closest('#tplForm')) return;
   readTplEditor();
 });
@@ -5504,6 +5584,11 @@ document.addEventListener("focusout", e=>{
 document.addEventListener("input", e=>{
   const el = e.target;
   if(el && el.id === "devMemoArea"){ settings().devMemo = el.value; scheduleNoteSave(); return; }
+  if(el && el.id === "qnoteArea"){
+    db.dayMeta[state.date] = Object.assign({}, db.dayMeta[state.date], { quickNote: el.value });
+    scheduleNoteSave();
+    return;
+  }
   if(!el || (el.id !== "noteBody" && el.id !== "noteTitle")) return;
   const n = db.notes.find(x=>x.id===state.noteId);
   if(!n) return;
