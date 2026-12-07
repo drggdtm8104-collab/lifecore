@@ -1287,19 +1287,25 @@
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5h9l5 5V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1z"/><path d="M14 4.5V9h5"/><path d="M8.5 13.5h7M8.5 16.5h4.5"/></svg>
   </button>
   <div class="fab-menu" id="fabMenu" hidden></div>
-  <div id="toast" hidden></div>
-</div>
-<!-- v3.226: 「ちょこっとメモ」パネル。.sheetなどの既存モーダルとは違い、
-     全面を暗くする背景(-bg)を持たせない——画面半分くらいだけ下から
-     出し、覆っていない上側（タイムテーブル）は通常通りスクロールできる
-     ようにする、という指示による意図的な作り。閉じるのは明示的な
-     「閉じる」ボタンか、トグルボタンの再タップのみ。 -->
-<div class="qnote-panel" id="qnotePanel" hidden>
-  <div class="qnote-head">
-    <span id="qnoteLabel">メモ</span>
-    <button type="button" class="btn ghost tiny" data-act="close-qnote">閉じる</button>
+  <!-- v3.232: 「ボタンが最前になってない」——.qnote-panelが.app(position:fixed、
+       それ自体で新しいスタッキングコンテキストを作る)の外、body直下の
+       別要素として存在していたため、.fab-noteのz-index:41は「.app内」で
+       しか比較されず、.appの外にある.qnote-panel（親同士がどちらも
+       z-index指定なしのpaint順＝DOM順で決まり、.appより後に書かれている
+       .qnote-panelが常に上）には絶対に勝てなかった（CSSのスタッキング
+       コンテキストの仕様上、子のz-indexは別のスタッキングコンテキストを
+       跨いで比較できない）。.qnote-panel自体を.appの中に移し、.fab-noteと
+       同じスタッキングコンテキストに入れることで、z-index 41 vs 40の
+       比較がそのまま効くようにした（position:fixedの実際の配置はどちらも
+       ビューポート基準のままなので、見た目の位置・中央寄せは変わらない）。 -->
+  <div class="qnote-panel" id="qnotePanel" hidden>
+    <div class="qnote-head">
+      <span id="qnoteLabel">メモ</span>
+      <button type="button" class="btn ghost tiny" data-act="close-qnote">閉じる</button>
+    </div>
+    <textarea id="qnoteArea" placeholder="ちょっとしたメモを書けます（自動で保存されます）"></textarea>
   </div>
-  <textarea id="qnoteArea" placeholder="ちょっとしたメモを書けます（自動で保存されます）"></textarea>
+  <div id="toast" hidden></div>
 </div>
 <div class="sheet-wrap" id="sheetWrap">
   <div class="sheet-bg" data-act="close-sheet"></div>
@@ -1349,7 +1355,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.231";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.232";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */

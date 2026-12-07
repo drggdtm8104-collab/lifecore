@@ -144,6 +144,13 @@ ok("fab-note is now filled like .fab (primary background, on-primary icon, no bo
 const fabNoteZ = fabNoteRule && Number((fabNoteRule[1].match(/z-index:(\d+)/) || [])[1]);
 const qnoteZ = qnoteRule && Number((qnoteRule[1].match(/z-index:(\d+)/) || [])[1]);
 ok("fab-note sits above the qnote panel in stacking order (stays tappable while open)", Number.isFinite(fabNoteZ) && Number.isFinite(qnoteZ) && fabNoteZ > qnoteZ);
+// v3.232: that z-index comparison only matters if both elements share the
+// same stacking context. .app (position:fixed) creates its own stacking
+// context, so a z-index set on a descendant (.fab-note) could never win
+// against a LATER SIBLING of .app (the old location of #qnotePanel) no
+// matter how high it was set — the comparison never crosses contexts.
+// #qnotePanel must live inside #app, alongside #fabNote, for v41>v40 to work.
+ok("#qnotePanel is nested inside #app (same stacking context as #fabNote, not a later sibling of it)", /id="fabMenu" hidden><\/div>\s*(?:<!--[\s\S]*?-->\s*)?<div class="qnote-panel" id="qnotePanel"[\s\S]*?<div id="toast" hidden><\/div>\s*<\/div>\s*<div class="sheet-wrap"/.test(html));
 
 // v3.231: "don't put reload inside the manual's box" — it now gets its own
 // separate .set-block right after the manual card, not nested inside it.
