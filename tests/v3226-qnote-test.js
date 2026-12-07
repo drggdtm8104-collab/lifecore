@@ -62,7 +62,11 @@ const sandbox = {
   location: { hash: "", href: "" },
   setInterval(){ return 0; },
   clearInterval(){},
-  setTimeout(){ return 0; },
+  // v3.238: closeQNote() now delays hiding the panel by setTimeout to let
+  // its closing animation play — fire callbacks synchronously here so
+  // dispatchClick("toggle-qnote") still closes the panel immediately in
+  // this sandbox (same pattern used in v3208/v3209/v3210's test sandboxes).
+  setTimeout(fn){ fn(); return 0; },
   clearTimeout(){},
   requestAnimationFrame(fn){ return 0; },
   matchMedia(){ return { matches:false, addEventListener(){}, addListener(){} }; },
@@ -154,6 +158,17 @@ ok("html is locked down (overflow:hidden) same as body, not just body alone", !!
 ok("html disables overscroll bounce (overscroll-behavior:none)", !!htmlRule && /overscroll-behavior:none/.test(htmlRule[1]));
 const qnoteTextareaRule2 = html.match(/\.qnote-panel textarea\{([^}]*)\}/);
 ok("qnote textarea contains its own overscroll instead of chaining to the page", !!qnoteTextareaRule2 && /overscroll-behavior:contain/.test(qnoteTextareaRule2[1]));
+
+// v3.238: "closing should move the same way as opening" — closing used to
+// just snap to hidden instantly (same as every other sheet/popout in this
+// app). This panel alone now plays qnoteRise's reverse (qnoteFall, sliding
+// back down) before actually hiding.
+const qnoteClosingRule = html.match(/\.qnote-panel\.closing\{([^}]*)\}/);
+ok("qnote-panel.closing CSS rule exists", !!qnoteClosingRule);
+ok("closing plays qnoteFall and holds its end position (animation-fill-mode forwards)", !!qnoteClosingRule && /animation:qnoteFall .24s[^;]*forwards/.test(qnoteClosingRule[1]));
+ok("qnoteFall keyframes exist and are qnoteRise played in reverse (same endpoints, swapped)", html.includes("@keyframes qnoteFall{from{transform:translate(-50%,0)}to{transform:translate(-50%,100%)}}"));
+ok("closeQNote() adds the closing class before hiding", src.includes('QNOTE.classList.add("closing")'));
+ok("closeQNote() defers hiding by the same duration as the animation (240ms = .24s)", /setTimeout\(\(\)=>\{\s*QNOTE\.hidden = true;\s*QNOTE\.classList\.remove\("closing"\);\s*\}, 240\)/.test(src));
 
 // v3.231: fab-note's own look/placement — inverted to match .fab (filled
 // primary, no border) and raised above the panel's z-index so the same

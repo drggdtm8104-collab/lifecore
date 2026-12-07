@@ -1249,6 +1249,15 @@
     animation:qnoteRise .24s cubic-bezier(.2,.7,.3,1);
   }
   @keyframes qnoteRise{from{transform:translate(-50%,100%)}to{transform:translate(-50%,0)}}
+  /* v3.238: 「閉じるときも開く時と同じ種類の動き」との指摘。それまでは
+     開く時だけqnoteRiseで動き、閉じる時はhidden属性で即座に消えていた
+     （他の似たパネル、.sheet-wrapや.note-popout-wrapなども同様に閉じる
+     時は無アニメーション——このアプリ全体の既存パターン）。このパネルに
+     限り、閉じる瞬間だけ.closingクラスを付けてqnoteRise同じ軌道の逆再生
+     （qnoteFall、下へ落ちる）を一度再生し、その再生時間分だけJS側で
+     実際にhiddenにするのを遅らせる（closeQNote()参照）ようにした。 */
+  .qnote-panel.closing{ animation:qnoteFall .24s cubic-bezier(.2,.7,.3,1) forwards; }
+  @keyframes qnoteFall{from{transform:translate(-50%,0)}to{transform:translate(-50%,100%)}}
   .qnote-panel[hidden]{ display:none; }
   .qnote-head{
     display:flex;align-items:center;justify-content:space-between;
@@ -1389,7 +1398,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.237";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.238";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
@@ -2865,7 +2874,14 @@ const QNOTE_AREA = document.getElementById("qnoteArea");
    入力の少し後にデバウンス保存する。タブが"today"以外に変わった場合は
    （FABボタン自体が隠れるため）パネルも閉じるが、日付の移動（前日/翌日・
    edit-day）では内容が日付に依存しないので、開いたまま移動できる。 */
-function closeQNote(){ flushNoteSave(); if(QNOTE) QNOTE.hidden = true; }
+function closeQNote(){
+  flushNoteSave();
+  if(!QNOTE || QNOTE.hidden || QNOTE.classList.contains("closing")) return;
+  // v3.238: アニメーション（qnoteFall、.24s）が終わるまでhiddenにするのを
+  // 遅らせる——CSS側の再生時間と揃える。
+  QNOTE.classList.add("closing");
+  setTimeout(()=>{ QNOTE.hidden = true; QNOTE.classList.remove("closing"); }, 240);
+}
 
 /* appearance: v3.156で最終7択に確定（dark/light/sand/rosegrey/navy/forest/warmgrey） */
 const THEMES = ["dark","light","sand","rosegrey","navy","forest","warmgrey"];
