@@ -112,8 +112,22 @@
   html,body{margin:0;height:100%}
   /* v3.157: viewportのuser-scalable=noだけでは一部環境でダブルタップ
      ズームが残ることがあるため、touch-actionでも二重に防ぐ
-     （パン・縦スクロールは許可、ズーム系ジェスチャーだけ無効化）。 */
-  html{touch-action:manipulation}
+     （パン・縦スクロールは許可、ズーム系ジェスチャーだけ無効化）。
+     v3.235: 「メモを上げようとするとタブもくっついてくる」——overflow:
+     hiddenがbody側にしか付いておらず、htmlは普段どおりスクロール
+     可能なままだった。.appは position:fixed;inset:0 でビューポートに
+     固定しているので通常は問題にならないが、iOS Safariには「html側が
+     ラバーバンド（スクロール端のバウンス）する間、固定要素も一緒に
+     ずれて見える」という既知の癖があり、.qnote-panel内のtextarea
+     （スクロール可能な中身）をドラッグしたときにhtmlごと動かそうとする
+     ジェスチャーがそこで発生し、.app内の固定要素（タブバー含む）が
+     一緒に動いて見えていたと考えられる。html自体もoverflow:hiddenにし、
+     overscroll-behavior:noneでバウンス自体を起こさないようにして、
+     根元から動けないようにした（v3.233で入れたqnoteArea用の
+     focusin→scrollTo(0,0)というJSの後追い対応は、効果が不十分な上に
+     タイミングによって逆に操作の邪魔になっていたため廃止し、この
+     CSSだけの対処に置き換えた）。 */
+  html{touch-action:manipulation;overflow:hidden;overscroll-behavior:none}
   body{
     background:var(--ground);
     color:var(--ink);
@@ -121,6 +135,7 @@
     font-size:13px;
     line-height:1.5;
     overflow:hidden;
+    overscroll-behavior:none;
     -webkit-font-smoothing:antialiased;
   }
   button{font:inherit;color:inherit;cursor:pointer;border:none;background:none}
@@ -1246,6 +1261,9 @@
     background:transparent;color:var(--ink);
     padding:0 16px 14px;
     font-size:13.5px;line-height:1.6;font-family:inherit;
+    /* v3.235: 長いメモで中身がスクロールする場合でも、#mainと同じく
+       端まで達した先の動きを親（ページ全体）へ伝えない。 */
+    overscroll-behavior:contain;
   }
   .qnote-panel textarea:focus-visible{ outline:none; }
   .sheet h2{font-family:var(--font-display);font-weight:600;font-size:16px;margin:6px 2px 4px}
@@ -1371,7 +1389,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.234";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.235";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
@@ -5667,18 +5685,6 @@ document.addEventListener("focusout", e=>{
   if(el && (el.id === "noteBody" || el.id === "noteTitle" || el.id === "devMemoArea" || el.id === "qnoteArea")){ flushNoteSave(); return; }
   if(!el || !el.closest || !el.closest('#tplForm')) return;
   readTplEditor();
-});
-
-// v3.233: 「入力するときに下のタブごとスクロールされるのが気になる」
-// との指摘。qnoteAreaにフォーカスしてソフトキーボードが出るとき、
-// モバイルブラウザが（.appがposition:fixedであっても）ページ自体を
-// スクロールしてフォーカス欄を見える位置に持っていこうとすることがあり、
-// タブバーまで一緒にずれて見えていた。キーボードのアニメーションが
-// 終わる頃に明示的にスクロール位置を0へ戻し、元の見た目に揃える。
-document.addEventListener("focusin", e=>{
-  if(e.target && e.target.id === "qnoteArea"){
-    setTimeout(()=>{ window.scrollTo(0, 0); }, 300);
-  }
 });
 
 /* メモ: 打つたびに in-memory を更新し、少し待ってから保存（再描画はしない） */

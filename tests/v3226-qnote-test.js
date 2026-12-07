@@ -140,7 +140,20 @@ ok("qnote-panel leaves a small side margin (no longer edge-to-edge)", !!qnoteRul
 // can scroll the whole fixed layout to bring a focused input into view when
 // the keyboard opens. Snap scroll back to 0 once the keyboard animation
 // settles, so the tab bar doesn't visibly drift.
-ok("source resets scroll position after focusing qnoteArea (keyboard-open scroll drift fix)", src.includes('addEventListener("focusin"') && src.includes("window.scrollTo(0, 0)"));
+// v3.235: "tab bar comes along stuck to it when dragging the memo" — the
+// v3.233 focusin->scrollTo(0,0) JS hack is gone (it didn't fix dragging and
+// made things worse). Replaced with a CSS-only fix: html lacked
+// overflow:hidden (only body had it), so iOS's rubber-band bounce on html
+// could visually drag fixed elements (the tab bar) along with it when
+// dragging inside the qnote textarea. Locking down html too, plus
+// overscroll-behavior:none, stops the bounce at the root.
+ok("no more focusin->scrollTo hack left over from v3.233 (removed, didn't fix dragging)", !src.includes('addEventListener("focusin"'));
+const htmlRule = html.match(/html\{([^}]*)\}/);
+ok("html{} CSS rule exists", !!htmlRule);
+ok("html is locked down (overflow:hidden) same as body, not just body alone", !!htmlRule && /overflow:hidden/.test(htmlRule[1]));
+ok("html disables overscroll bounce (overscroll-behavior:none)", !!htmlRule && /overscroll-behavior:none/.test(htmlRule[1]));
+const qnoteTextareaRule2 = html.match(/\.qnote-panel textarea\{([^}]*)\}/);
+ok("qnote textarea contains its own overscroll instead of chaining to the page", !!qnoteTextareaRule2 && /overscroll-behavior:contain/.test(qnoteTextareaRule2[1]));
 
 // v3.231: fab-note's own look/placement — inverted to match .fab (filled
 // primary, no border) and raised above the panel's z-index so the same
