@@ -1336,7 +1336,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.229";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.230";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
@@ -3874,6 +3874,9 @@ function renderSettings(){
     <p>操作を思い出したいときはこちら。別のタブで開きます。</p>
     <a class="btn primary" style="width:100%;text-decoration:none" target="_blank" rel="noopener"
        href="https://claude.ai/code/artifact/e88d1b1a-db2a-4077-9ff0-91295344d6b9">使い方を開く ↗</a>
+    <!-- v3.230: 「再読み込み」ボタンを使い方の下、同じ大きさ・見た目に移動
+         （元は画面最下部のバージョン表示の横に小さく付いていた）。 -->
+    <button type="button" class="btn primary" style="width:100%;margin-top:8px" data-act="reload-app">再読み込み</button>
   </div>`;
 
   html += setCard("appearance", "外観", ()=>
@@ -3971,9 +3974,10 @@ function renderSettings(){
   // との指示。自前ホスト（sw.js）はnavigate（画面の読み込み）を常にネット優先
   // （cache:"no-store"）で取りに行く作りなので、アプリを閉じて開き直す代わりに
   // location.reload()するだけで最新のindex.htmlが取れる——その手間を省くボタン。
-  html += `<p class="summary" style="margin:18px 2px 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-    <span>LifeCore v${esc(APP_VERSION)} ・ この端末の最終保存: ${esc(saved)}</span>
-    <button type="button" class="btn ghost tiny" style="flex:none" data-act="reload-app">再読み込み</button>
+  // v3.230: ボタン自体は「使い方」の下へ移動（上記）。ここにはバージョン・
+  // 最終保存の表示だけ残す。
+  html += `<p class="summary" style="margin:18px 2px 0">
+    LifeCore v${esc(APP_VERSION)} ・ この端末の最終保存: ${esc(saved)}
   </p>`;
   M.innerHTML = html;
 }

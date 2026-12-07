@@ -87,7 +87,12 @@ T.renderSettings();
 const html = sandbox.document.getElementById("main").innerHTML;
 
 ok("設定画面に「再読み込み」ボタンがある", /data-act="reload-app">再読み込み<\/button>/.test(html));
-ok("「再読み込み」ボタンはバージョン表示と同じ行にある", /LifeCore v[\s\S]*?data-act="reload-app"/.test(html));
+// v3.230: 「使い方の下に、使い方と同じ大きさのボタンで」との指示で、
+// バージョン表示の横の小さいボタンから、「使い方を開く」リンクの直後
+// （同じ.set-block内）の大きい.btn.primaryへ移動した。
+ok("「再読み込み」ボタンは「使い方を開く」の直後にある（同じ使い方カード内）", /使い方を開く[\s\S]*?data-act="reload-app"/.test(html));
+ok("「再読み込み」ボタンは使い方リンクと同じ.btn.primaryスタイル", /class="btn primary"[^>]*data-act="reload-app"/.test(html));
+ok("バージョン表示にはもう再読み込みボタンが付いていない（別の場所に移動した）", !/LifeCore v[\s\S]*?data-act="reload-app"/.test(html));
 
 dispatchClick("reload-app");
 ok("「再読み込み」ボタンを押すとlocation.reload()が呼ばれる", reloadCalled === 1);
