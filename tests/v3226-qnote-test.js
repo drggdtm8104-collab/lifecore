@@ -188,14 +188,17 @@ const manualBlockMatch = html.match(/<div class="set-block">\s*<h3>使い方（�
 ok("manual card no longer contains the reload button", !!manualBlockMatch && !manualBlockMatch[0].includes('data-act="reload-app"'));
 ok("reload button has its own separate set-block", /<div class="set-block">\s*<button type="button" class="btn primary"[^>]*data-act="reload-app">/.test(html));
 
-// --- opening the panel loads today's saved note, if any ---
+// --- opening the panel loads the saved note, if any ---
 // (mkEl() defaults `hidden` to false; the real markup starts with the
 // `hidden` attribute set, so mirror that starting point here)
 getEl("qnotePanel").hidden = true;
-T.db.dayMeta[today] = { quickNote: "前回のメモ" };
+// v3.237: "make it date-independent, same as other memos" — moved from
+// db.dayMeta[date].quickNote (one per viewed date) to the single
+// settings().quickNote field, the same pattern devMemo already uses.
+T.db.settings.quickNote = "前回のメモ";
 dispatchClick("toggle-qnote");
 ok("toggle-qnote unhides the qnote panel", getEl("qnotePanel").hidden === false);
-ok("toggle-qnote loads the saved quickNote for the viewed date", getEl("qnoteArea").value === "前回のメモ");
+ok("toggle-qnote loads the saved quickNote from settings (not per date)", getEl("qnoteArea").value === "前回のメモ");
 ok("toggle-qnote sets bottom from the tab bar's measured offsetHeight (58 in this sandbox)", getEl("qnotePanel").style.bottom === "58px");
 // v3.227: auto-focusing on open made mobile browsers pop the keyboard
 // immediately, visibly shifting the whole screen — removed on request.
@@ -203,7 +206,7 @@ ok("toggle-qnote does NOT auto-focus the textarea (would pop the mobile keyboard
 
 // --- typing updates db immediately (debounced save happens separately) ---
 dispatchInput("qnoteArea", "買い物に行く");
-ok("typing into qnoteArea updates db.dayMeta[date].quickNote immediately", T.db.dayMeta[today].quickNote === "買い物に行く");
+ok("typing into qnoteArea updates settings().quickNote immediately", T.db.settings.quickNote === "買い物に行く");
 
 // --- closing hides the panel again ---
 // v3.236: the panel's own 閉じる button was removed on request (the fab
@@ -212,18 +215,25 @@ ok("typing into qnoteArea updates db.dayMeta[date].quickNote immediately", T.db.
 dispatchClick("toggle-qnote");
 ok("tapping toggle-qnote while open closes the panel again", getEl("qnotePanel").hidden === true);
 
-// --- re-opening a day with no saved note starts blank, not leftover text ---
+// --- re-opening with no saved note starts blank, not leftover text ---
 getEl("qnoteArea").value = "stale";
-delete T.db.dayMeta[today];
+delete T.db.settings.quickNote;
 dispatchClick("toggle-qnote");
-ok("opening again with no saved note for the date starts with an empty textarea", getEl("qnoteArea").value === "");
+ok("opening again with no saved note starts with an empty textarea", getEl("qnoteArea").value === "");
 
-// --- a quick note is per viewed date, not a single global field ---
-dispatchInput("qnoteArea", "今日ぶん");
-dispatchClick("toggle-qnote");
-ok("note for today was saved under today's date key", T.db.dayMeta[today].quickNote === "今日ぶん");
-const otherDay = "2026-01-05";
-ok("no note bled into an unrelated date", !T.db.dayMeta[otherDay]);
+// --- the note is the same regardless of which date is being viewed ---
+dispatchInput("qnoteArea", "どの日でも同じ内容");
+dispatchClick("toggle-qnote"); // close
+T.state.date = "2026-01-05";
+dispatchClick("toggle-qnote"); // reopen while viewing a different date
+ok("reopening while viewing a different date still loads the same note", getEl("qnoteArea").value === "どの日でも同じ内容");
+T.state.date = today;
+dispatchClick("toggle-qnote"); // close again, leave the sandbox tidy
+
+// --- navigating between days no longer force-closes the panel, since its
+//     content doesn't depend on the viewed date anymore ---
+ok("source no longer closes the qnote panel on day-step", !/state\.date = nx;[^;]*closeQNote/.test(src));
+ok("source no longer closes the qnote panel on edit-day", !/state\.date = v;[^;]*closeQNote/.test(src));
 
 console.log(fail ? `\n${fail} FAILED` : "\nALL PASS");
 process.exit(fail ? 1 : 0);

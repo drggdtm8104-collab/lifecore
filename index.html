@@ -1335,7 +1335,7 @@
        ビューポート基準のままなので、見た目の位置・中央寄せは変わらない）。 -->
   <div class="qnote-panel" id="qnotePanel" hidden>
     <div class="qnote-head">
-      <span id="qnoteLabel">メモ</span>
+      <span>メモ</span>
     </div>
     <textarea id="qnoteArea" placeholder="ちょっとしたメモを書けます（自動で保存されます）"></textarea>
   </div>
@@ -1389,7 +1389,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.236";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.237";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
@@ -2857,11 +2857,14 @@ const FABTOP = document.getElementById("fabTop");
 const FABNOTE = document.getElementById("fabNote");
 const QNOTE = document.getElementById("qnotePanel");
 const QNOTE_AREA = document.getElementById("qnoteArea");
-const QNOTE_LABEL = document.getElementById("qnoteLabel");
-/* 「ちょこっとメモ」(v3.226): スケジュールタブで見ている日付(state.date)に
-   紐づく一言メモ。閉じるとき／入力の少し後にdb.dayMeta[date].quickNoteへ
-   保存する。開いている最中に日付やタブが変わった場合は、中身を書き換えず
-   そのまま閉じる（保存ずみの内容が消えることはない）。 */
+/* 「ちょこっとメモ」(v3.226): スケジュールタブから開ける一言メモ。
+   v3.237: 「日付関係ないメモにして、他のメモと同じ」との指摘で、
+   見ている日付(state.date)ごとのdb.dayMeta[date].quickNoteから、
+   devMemo（設定の「開発メモ」）と同じ単独フィールドsettings().quickNoteに
+   変更した——どの日付を見ていても同じ内容で、日付をまたいでも消えない。
+   入力の少し後にデバウンス保存する。タブが"today"以外に変わった場合は
+   （FABボタン自体が隠れるため）パネルも閉じるが、日付の移動（前日/翌日・
+   edit-day）では内容が日付に依存しないので、開いたまま移動できる。 */
 function closeQNote(){ flushNoteSave(); if(QNOTE) QNOTE.hidden = true; }
 
 /* appearance: v3.156で最終7択に確定（dark/light/sand/rosegrey/navy/forest/warmgrey） */
@@ -4828,7 +4831,7 @@ document.addEventListener("click", e=>{
     case "day-step": {
       const nx = addDays(state.date, +v);
       if(+v > 0 && nx > addDays(todayStr(), MAX_AHEAD)) break;   // cap how far ahead
-      state.date = nx; closeFab(); closeQNote(); render();
+      state.date = nx; closeFab(); render();
       if(state.date===todayStr()) scrollToNow(); else M.scrollTop = 0;
       break;
     }
@@ -4847,7 +4850,7 @@ document.addEventListener("click", e=>{
     case "tasks-view": { state.tasksView = v; render(); M.scrollTop = 0; break; }
     case "notes-view": { state.notesView = v; render(); M.scrollTop = 0; break; }
     case "task-sort": { state.taskSort = v; render(); break; }
-    case "edit-day": state.tab = "today"; state.date = v; closeQNote(); render(); M.scrollTop = 0; break;
+    case "edit-day": state.tab = "today"; state.date = v; render(); M.scrollTop = 0; break;
     case "go-settings": state.tab="settings"; render(); M.scrollTop=0; break;
     case "scroll-top": M.scrollTop = 0; break;
     // v3.153: メモ欄のポップアウト編集。同じtextareaの中身を大きい画面
@@ -4897,8 +4900,7 @@ document.addEventListener("click", e=>{
     case "toggle-qnote": {
       if(QNOTE.hidden){
         closeFab();
-        QNOTE_LABEL.textContent = state.date===todayStr() ? "今日のメモ" : fmtDateJP(state.date) + "のメモ";
-        QNOTE_AREA.value = (db.dayMeta[state.date] && db.dayMeta[state.date].quickNote) || "";
+        QNOTE_AREA.value = settings().quickNote || "";
         // v3.228: 固定値calc(64px+safe area)だとタブバーの実際の高さと
         // 数px食い違い、隙間が見えていた——タブバー要素の実測高さを
         // そのままbottomに使い、常にぴったり隙間なく重なるようにする。
@@ -5690,11 +5692,7 @@ document.addEventListener("focusout", e=>{
 document.addEventListener("input", e=>{
   const el = e.target;
   if(el && el.id === "devMemoArea"){ settings().devMemo = el.value; scheduleNoteSave(); return; }
-  if(el && el.id === "qnoteArea"){
-    db.dayMeta[state.date] = Object.assign({}, db.dayMeta[state.date], { quickNote: el.value });
-    scheduleNoteSave();
-    return;
-  }
+  if(el && el.id === "qnoteArea"){ settings().quickNote = el.value; scheduleNoteSave(); return; }
   if(!el || (el.id !== "noteBody" && el.id !== "noteTitle")) return;
   const n = db.notes.find(x=>x.id===state.noteId);
   if(!n) return;
