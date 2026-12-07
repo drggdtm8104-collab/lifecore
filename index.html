@@ -1192,7 +1192,10 @@
        inline指定するようにした（toggle-qnote参照）。ここは万一JSが
        効かなかった場合の保険の既定値。 */
     bottom:64px;
-    width:100%;max-width:480px;
+    /* v3.233: 「メモの両サイドはわずかにスペースを開けて」との指摘で、
+       画面の左右端にぴったり付けていたのをやめ、8pxずつ余白を空けた
+       （centerはleft:50%+transformのままなので、中央寄せ自体は変わらない）。 */
+    width:calc(100% - 16px);max-width:464px;
     /* v3.231: 「上部1割ほど低くして」——高さを約1割（50vh→45vh、
        min/max-heightも同じ比率で）縮め、上端が少し下がるようにした。 */
     height:45vh;min-height:234px;max-height:52vh;
@@ -1355,7 +1358,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.232";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.233";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
@@ -5651,6 +5654,18 @@ document.addEventListener("focusout", e=>{
   if(el && (el.id === "noteBody" || el.id === "noteTitle" || el.id === "devMemoArea" || el.id === "qnoteArea")){ flushNoteSave(); return; }
   if(!el || !el.closest || !el.closest('#tplForm')) return;
   readTplEditor();
+});
+
+// v3.233: 「入力するときに下のタブごとスクロールされるのが気になる」
+// との指摘。qnoteAreaにフォーカスしてソフトキーボードが出るとき、
+// モバイルブラウザが（.appがposition:fixedであっても）ページ自体を
+// スクロールしてフォーカス欄を見える位置に持っていこうとすることがあり、
+// タブバーまで一緒にずれて見えていた。キーボードのアニメーションが
+// 終わる頃に明示的にスクロール位置を0へ戻し、元の見た目に揃える。
+document.addEventListener("focusin", e=>{
+  if(e.target && e.target.id === "qnoteArea"){
+    setTimeout(()=>{ window.scrollTo(0, 0); }, 300);
+  }
 });
 
 /* メモ: 打つたびに in-memory を更新し、少し待ってから保存（再描画はしない） */

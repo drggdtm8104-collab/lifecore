@@ -133,6 +133,14 @@ ok("qnote-panel background is opaque (mixed with --ground, not transparent)", !!
 // v3.231: "lower the top edge by about 10%" — height trimmed from 50vh to 45vh
 // (and min/max-height by the same ratio).
 ok("qnote-panel height was trimmed by about 10% (50vh -> 45vh)", !!qnoteRule && /height:45vh/.test(qnoteRule[1]));
+// v3.233: "leave a slight gap on both sides" — panel no longer spans edge
+// to edge; it's inset by 8px on each side while staying centered.
+ok("qnote-panel leaves a small side margin (no longer edge-to-edge)", !!qnoteRule && qnoteRule[1].includes("width:calc(100% - 16px)") && qnoteRule[1].includes("max-width:464px"));
+// v3.233: "the tab bar scrolls along with it when typing" — mobile browsers
+// can scroll the whole fixed layout to bring a focused input into view when
+// the keyboard opens. Snap scroll back to 0 once the keyboard animation
+// settles, so the tab bar doesn't visibly drift.
+ok("source resets scroll position after focusing qnoteArea (keyboard-open scroll drift fix)", src.includes('addEventListener("focusin"') && src.includes("window.scrollTo(0, 0)"));
 
 // v3.231: fab-note's own look/placement — inverted to match .fab (filled
 // primary, no border) and raised above the panel's z-index so the same
