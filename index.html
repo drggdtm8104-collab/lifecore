@@ -1249,8 +1249,11 @@
        都度混ぜ合わせるのではなく、テーマごとに見た目を調整済みの
        専用の淡色トークン--wash（chip.solid等で既に使われている）を
        そのまま使う——色味の方向性は変えず、各テーマでの見え方の
-       調整済み具合が上がる。 */
-    background:var(--wash);
+       調整済み具合が上がる。
+       v3.242: 「--surface-2にする」との指定。--washのような色味
+       （primary系の淡いトーン）を持たず、意味を持たない中立な地色
+       --surface-2に変更——メモは「ただの入れ物」という中立さが出る。 */
+    background:var(--surface-2);
     border-radius:18px 18px 0 0;
     box-shadow:0 -6px 20px rgba(22,32,29,.2);
     z-index:40;display:flex;flex-direction:column;
@@ -1412,7 +1415,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.241";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.242";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */

@@ -138,7 +138,9 @@ ok("qnote textarea is transparent (panel's own tinted background shows through)"
 // v3.241: picked "wash" from the candidates offered — use the pre-tuned
 // --wash token directly (already used by chip.solid) instead of mixing
 // --primary ourselves; it's opaque by definition, no --ground mix needed.
-ok("qnote-panel background is opaque (uses --wash, not transparent)", !!qnoteRule && qnoteRule[1].includes("background:var(--wash);") && !qnoteRule[1].includes(",transparent)"));
+// v3.242: "make it --surface-2" — a neutral surface tone with no tint,
+// instead of a wash tinted toward --primary.
+ok("qnote-panel background is opaque (uses --surface-2, not transparent)", !!qnoteRule && qnoteRule[1].includes("background:var(--surface-2);") && !qnoteRule[1].includes(",transparent)"));
 // v3.231: "lower the top edge by about 10%" — height trimmed from 50vh to 45vh
 // (and min/max-height by the same ratio).
 ok("qnote-panel height was trimmed by about 10% (50vh -> 45vh)", !!qnoteRule && /height:45vh/.test(qnoteRule[1]));
