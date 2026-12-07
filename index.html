@@ -1244,8 +1244,13 @@
        --partial（期限間近の警告色）はタイムラインの注意喚起用の色味で、
        メモという中立的な機能に使うのは意味的にも見た目的にも合っていな
        かった。アプリ全体で基調色として使われている--primaryに替え、
-       混ぜる割合はそのまま（視認性はこれまでの検証済みの比率を維持）。 */
-    background:color-mix(in srgb,var(--primary) 16%,var(--ground));
+       混ぜる割合はそのまま（視認性はこれまでの検証済みの比率を維持）。
+       v3.241: 候補を挙げたうえで「washで」と指定。--primaryを自分で
+       都度混ぜ合わせるのではなく、テーマごとに見た目を調整済みの
+       専用の淡色トークン--wash（chip.solid等で既に使われている）を
+       そのまま使う——色味の方向性は変えず、各テーマでの見え方の
+       調整済み具合が上がる。 */
+    background:var(--wash);
     border-radius:18px 18px 0 0;
     box-shadow:0 -6px 20px rgba(22,32,29,.2);
     z-index:40;display:flex;flex-direction:column;
@@ -1407,7 +1412,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.240";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.241";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
