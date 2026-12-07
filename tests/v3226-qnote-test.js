@@ -120,13 +120,17 @@ ok("no auto-focus call left on the qnote textarea", !src.includes("QNOTE_AREA.fo
 // real devices — the panel now measures the tab bar's actual rendered height
 // on each open and sets its own `bottom` to match exactly, no gap possible.
 ok("source measures the tab bar's real height on open (no hardcoded gap)", src.includes('QNOTE.style.bottom = tb.offsetHeight + "px"'));
-// v3.228: "surrounding frame width is in the way" / "make the memo area the
-// same color as a 予定's background" — textarea border removed, background
-// switched to the same tint the timeline uses for 予定 bands (.span-bg--marker).
+// v3.229: v3.228 only recolored the textarea itself, but the panel's own
+// background (--ground) still showed around it as padding — that leftover
+// margin of a different color was the "frame" that kept not going away.
+// Fixed at the right layer this time: the whole panel is the tint, edge to
+// edge, with the textarea made transparent and padding-free around it.
+ok("qnote-panel background itself is the 予定 band tint (not just the textarea)", !!qnoteRule && qnoteRule[1].includes("color-mix(in srgb,var(--partial) 14%,transparent)"));
+ok("qnote-panel has no padding gap around its edges", !!qnoteRule && /padding:0;/.test(qnoteRule[1]));
 const qnoteTextareaRule = html.match(/\.qnote-panel textarea\{([^}]*)\}/);
 ok("qnote textarea CSS rule exists", !!qnoteTextareaRule);
-ok("qnote textarea has no border (was described as an obstructive frame)", !!qnoteTextareaRule && /border:\s*none/.test(qnoteTextareaRule[1]));
-ok("qnote textarea background matches the 予定 band tint (var(--partial) wash)", !!qnoteTextareaRule && qnoteTextareaRule[1].includes("color-mix(in srgb,var(--partial) 14%,transparent)"));
+ok("qnote textarea has no border", !!qnoteTextareaRule && /border:\s*none/.test(qnoteTextareaRule[1]));
+ok("qnote textarea is transparent (panel's own tinted background shows through)", !!qnoteTextareaRule && /background:\s*transparent/.test(qnoteTextareaRule[1]));
 
 // --- opening the panel loads today's saved note, if any ---
 // (mkEl() defaults `hidden` to false; the real markup starts with the

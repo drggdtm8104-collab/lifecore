@@ -1187,25 +1187,35 @@
     bottom:64px;
     width:100%;max-width:480px;
     height:50vh;min-height:260px;max-height:58vh;
-    background:var(--ground);
-    border-radius:18px 18px 0 0;border-top:1px solid var(--hairline);
+    /* v3.229: 「何度言っても枠が消えない。端から端まで今の黄色の部分で
+       覆って」との指摘。v3.228まではtextarea側の枠線・背景だけを直して
+       いたが、実際に「枠」に見えていたのはパネル自身の地色（--ground）が
+       パディング分だけtextareaの周りに残っていたこと——textarea側を
+       いくら直しても、パネルの背景色そのものが縁取りのように見えて
+       消えなかった。パネル自身の背景を.span-bg--markerと同じ色合いに
+       し、パディングも無くして、角以外は本当に端から端までこの色だけに
+       なるようにした。 */
+    background:color-mix(in srgb,var(--partial) 14%,transparent);
+    border-radius:18px 18px 0 0;
     box-shadow:0 -6px 20px rgba(22,32,29,.2);
     z-index:40;display:flex;flex-direction:column;
-    padding:12px 16px 14px;
+    padding:0;
     transform:translate(-50%,0);
     animation:qnoteRise .24s cubic-bezier(.2,.7,.3,1);
   }
   @keyframes qnoteRise{from{transform:translate(-50%,100%)}to{transform:translate(-50%,0)}}
   .qnote-panel[hidden]{ display:none; }
-  .qnote-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;flex:none}
+  .qnote-head{
+    display:flex;align-items:center;justify-content:space-between;
+    flex:none;padding:12px 16px 8px;
+  }
   .qnote-head span{font-family:var(--font-display);font-weight:600;font-size:14px}
-  /* v3.228: 「まわりの枠の幅が邪魔」「予定の背景と同じ色に」との指摘で、
-     枠線は無くし、.span-bg--marker（タイムテーブルの予定の帯）と同じ
-     色合いの塗りに変更——枠で区切るのではなく色で見せる。 */
+  /* textarea自身はもう色を持たない（透明）——パネル全体の背景色がそのまま
+     端から端まで見える。枠線も無し。 */
   .qnote-panel textarea{
-    flex:1;resize:none;border:none;border-radius:10px;
-    background:color-mix(in srgb,var(--partial) 14%,transparent);
-    color:var(--ink);padding:10px 12px;
+    flex:1;resize:none;border:none;border-radius:0;
+    background:transparent;color:var(--ink);
+    padding:0 16px 14px;
     font-size:13.5px;line-height:1.6;font-family:inherit;
   }
   .qnote-panel textarea:focus-visible{ outline:none; }
@@ -1326,7 +1336,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.228";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.229";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
