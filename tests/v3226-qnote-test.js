@@ -161,14 +161,24 @@ ok("qnote textarea contains its own overscroll instead of chaining to the page",
 
 // v3.238: "closing should move the same way as opening" — closing used to
 // just snap to hidden instantly (same as every other sheet/popout in this
-// app). This panel alone now plays qnoteRise's reverse (qnoteFall, sliding
-// back down) before actually hiding.
+// app). This panel alone now plays qnoteRise's reverse (qnoteFall) before
+// actually hiding.
 const qnoteClosingRule = html.match(/\.qnote-panel\.closing\{([^}]*)\}/);
 ok("qnote-panel.closing CSS rule exists", !!qnoteClosingRule);
 ok("closing plays qnoteFall and holds its end position (animation-fill-mode forwards)", !!qnoteClosingRule && /animation:qnoteFall .24s[^;]*forwards/.test(qnoteClosingRule[1]));
-ok("qnoteFall keyframes exist and are qnoteRise played in reverse (same endpoints, swapped)", html.includes("@keyframes qnoteFall{from{transform:translate(-50%,0)}to{transform:translate(-50%,100%)}}"));
 ok("closeQNote() adds the closing class before hiding", src.includes('QNOTE.classList.add("closing")'));
 ok("closeQNote() defers hiding by the same duration as the animation (240ms = .24s)", /setTimeout\(\(\)=>\{\s*QNOTE\.hidden = true;\s*QNOTE\.classList\.remove\("closing"\);\s*\}, 240\)/.test(src));
+// v3.239: "use the tab bar's position as the boundary — enter/exit from
+// there" — v3.238's transform-based slide moved the panel by its own full
+// height, which (since the panel is far taller than the tab bar) meant it
+// visually covered the tab bar for most of the animation before finally
+// clearing it. Replaced with a clip-path reveal anchored to the panel's own
+// bottom edge (which always sits exactly at the tab bar boundary, via the
+// measured `bottom` offset) — the visible area grows/shrinks from that
+// fixed bottom edge upward, so the panel never overlaps the tab bar and
+// always appears to grow out of / collapse into that boundary line.
+ok("qnoteRise reveals upward from a zero-height sliver flush with the panel's own bottom edge (the tab bar boundary)", html.includes("@keyframes qnoteRise{from{clip-path:inset(100% 0 0 0)}to{clip-path:inset(0 0 0 0)}}"));
+ok("qnoteFall is qnoteRise in reverse (collapses back down to that same boundary)", html.includes("@keyframes qnoteFall{from{clip-path:inset(0 0 0 0)}to{clip-path:inset(100% 0 0 0)}}"));
 
 // v3.231: fab-note's own look/placement — inverted to match .fab (filled
 // primary, no border) and raised above the panel's z-index so the same
