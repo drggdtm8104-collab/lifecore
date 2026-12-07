@@ -785,7 +785,8 @@
   }
   .lc-group-label + .lc-group-label,
   .untimed + .lc-group-label{
-    margin-top:14px;padding-top:10px;border-top:1px solid var(--hairline);
+    /* v3.224: 未完了→完了の境目が分かりにくいとの指摘で、ここだけ間隔を広げた */
+    margin-top:30px;padding-top:16px;border-top:1px solid var(--hairline);
   }
   /* 「未完了／済み」の下でさらに「時間未定／時間あり」を分ける小見出し
      （時間未定を先に出す） */
@@ -1242,7 +1243,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.223";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.224";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
