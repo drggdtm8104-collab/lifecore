@@ -88,11 +88,16 @@ const html = sandbox.document.getElementById("main").innerHTML;
 
 ok("設定画面に「再読み込み」ボタンがある", /data-act="reload-app">再読み込み<\/button>/.test(html));
 // v3.230: 「使い方の下に、使い方と同じ大きさのボタンで」との指示で、
-// バージョン表示の横の小さいボタンから、「使い方を開く」リンクの直後
-// （同じ.set-block内）の大きい.btn.primaryへ移動した。
-ok("「再読み込み」ボタンは「使い方を開く」の直後にある（同じ使い方カード内）", /使い方を開く[\s\S]*?data-act="reload-app"/.test(html));
+// バージョン表示の横の小さいボタンから、「使い方を開く」リンクの直後の
+// 大きい.btn.primaryへ移動した。
+// v3.231: 「再読み込みを使い方の枠に入れないで」との指摘で、使い方の
+// .set-block内からは出し、直後に独立した別の.set-blockへ移した
+// （位置・見た目の大きさ自体は変えない）。
+ok("「再読み込み」ボタンは「使い方を開く」の直後にある", /使い方を開く[\s\S]*?data-act="reload-app"/.test(html));
 ok("「再読み込み」ボタンは使い方リンクと同じ.btn.primaryスタイル", /class="btn primary"[^>]*data-act="reload-app"/.test(html));
 ok("バージョン表示にはもう再読み込みボタンが付いていない（別の場所に移動した）", !/LifeCore v[\s\S]*?data-act="reload-app"/.test(html));
+const manualCardOnly = (html.match(/<div class="set-block">\s*<h3>使い方（マニュアル）<\/h3>[\s\S]*?(?=<div class="set-block">)/) || [""])[0];
+ok("「再読み込み」ボタンは使い方カードの中には入っていない（別の枠）", !manualCardOnly.includes('data-act="reload-app"'));
 
 dispatchClick("reload-app");
 ok("「再読み込み」ボタンを押すとlocation.reload()が呼ばれる", reloadCalled === 1);

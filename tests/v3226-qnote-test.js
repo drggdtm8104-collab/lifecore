@@ -120,17 +120,36 @@ ok("no auto-focus call left on the qnote textarea", !src.includes("QNOTE_AREA.fo
 // real devices — the panel now measures the tab bar's actual rendered height
 // on each open and sets its own `bottom` to match exactly, no gap possible.
 ok("source measures the tab bar's real height on open (no hardcoded gap)", src.includes('QNOTE.style.bottom = tb.offsetHeight + "px"'));
-// v3.229: v3.228 only recolored the textarea itself, but the panel's own
-// background (--ground) still showed around it as padding — that leftover
-// margin of a different color was the "frame" that kept not going away.
-// Fixed at the right layer this time: the whole panel is the tint, edge to
-// edge, with the textarea made transparent and padding-free around it.
-ok("qnote-panel background itself is the 予定 band tint (not just the textarea)", !!qnoteRule && qnoteRule[1].includes("color-mix(in srgb,var(--partial) 14%,transparent)"));
 ok("qnote-panel has no padding gap around its edges", !!qnoteRule && /padding:0;/.test(qnoteRule[1]));
 const qnoteTextareaRule = html.match(/\.qnote-panel textarea\{([^}]*)\}/);
 ok("qnote textarea CSS rule exists", !!qnoteTextareaRule);
 ok("qnote textarea has no border", !!qnoteTextareaRule && /border:\s*none/.test(qnoteTextareaRule[1]));
 ok("qnote textarea is transparent (panel's own tinted background shows through)", !!qnoteTextareaRule && /background:\s*transparent/.test(qnoteTextareaRule[1]));
+// v3.231: "don't let the background show through" — color-mix(...,transparent)
+// was only ~14% opaque, so whatever was behind the panel showed through
+// clearly. Mixing with var(--ground) instead keeps the same tint but makes
+// it fully opaque.
+ok("qnote-panel background is opaque (mixed with --ground, not transparent)", !!qnoteRule && qnoteRule[1].includes("color-mix(in srgb,var(--partial) 16%,var(--ground))") && !qnoteRule[1].includes(",transparent)"));
+// v3.231: "lower the top edge by about 10%" — height trimmed from 50vh to 45vh
+// (and min/max-height by the same ratio).
+ok("qnote-panel height was trimmed by about 10% (50vh -> 45vh)", !!qnoteRule && /height:45vh/.test(qnoteRule[1]));
+
+// v3.231: fab-note's own look/placement — inverted to match .fab (filled
+// primary, no border) and raised above the panel's z-index so the same
+// button stays reachable to close the panel while it's open, mirroring how
+// the main + button toggles its own menu.
+const fabNoteRule = html.match(/\.fab-note\{([^}]*)\}/);
+ok("fab-note CSS rule exists", !!fabNoteRule);
+ok("fab-note is now filled like .fab (primary background, on-primary icon, no border)", !!fabNoteRule && fabNoteRule[1].includes("background:var(--primary);color:var(--on-primary)") && !fabNoteRule[1].includes("border:"));
+const fabNoteZ = fabNoteRule && Number((fabNoteRule[1].match(/z-index:(\d+)/) || [])[1]);
+const qnoteZ = qnoteRule && Number((qnoteRule[1].match(/z-index:(\d+)/) || [])[1]);
+ok("fab-note sits above the qnote panel in stacking order (stays tappable while open)", Number.isFinite(fabNoteZ) && Number.isFinite(qnoteZ) && fabNoteZ > qnoteZ);
+
+// v3.231: "don't put reload inside the manual's box" — it now gets its own
+// separate .set-block right after the manual card, not nested inside it.
+const manualBlockMatch = html.match(/<div class="set-block">\s*<h3>使い方（マニュアル）<\/h3>[\s\S]*?<\/div>`;/);
+ok("manual card no longer contains the reload button", !!manualBlockMatch && !manualBlockMatch[0].includes('data-act="reload-app"'));
+ok("reload button has its own separate set-block", /<div class="set-block">\s*<button type="button" class="btn primary"[^>]*data-act="reload-app">/.test(html));
 
 // --- opening the panel loads today's saved note, if any ---
 // (mkEl() defaults `hidden` to false; the real markup starts with the

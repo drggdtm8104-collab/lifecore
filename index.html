@@ -503,14 +503,21 @@
   }
   .fab-top[hidden]{ display:none; }
   /* v3.226: 「ちょこっとメモ」用。＋ボタン(.fab)と同じ大きさ・位置の作りで
-     左に並べるが、主操作（追加）と見分けられるよう塗りは.icon-btnと同じ
-     控えめな配色にする。 */
+     左に並べる。
+     v3.231: 「主体の色を反転、プラスボタンと同じように」「プラスボタンと
+     同じように最前面に置いて、開け閉めをそこでする仕様に」との指摘。
+     - 配色を.fabと同じ塗り（primary地にon-primaryのアイコン、枠なし）に。
+       （v3.226時点は.icon-btnと同じ控えめな配色だったが反転させた）
+     - z-indexを.qnote-panel（40）より上にし、パネルを開いていても常に
+       このボタンが前面に出て押せるようにした——これにより「開く」も
+       「閉じる」も常にこのボタン1つで行える（パネル内の「閉じる」ボタンは
+       従来通り残すが、必須ではなくなる）。 */
   .fab-note{
-    position:absolute;right:72px;bottom:calc(64px + env(safe-area-inset-bottom,0));z-index:30;
+    position:absolute;right:72px;bottom:calc(64px + env(safe-area-inset-bottom,0));z-index:41;
     width:48px;height:48px;border-radius:15px;
-    background:var(--surface);color:var(--primary);border:1px solid var(--hairline);
+    background:var(--primary);color:var(--on-primary);
     display:grid;place-items:center;
-    box-shadow:var(--shadow);
+    box-shadow:0 4px 16px rgba(22,32,29,.22);
   }
   .fab-note svg{width:19px;height:19px}
   .fab-note[hidden]{ display:none; }
@@ -1186,7 +1193,9 @@
        効かなかった場合の保険の既定値。 */
     bottom:64px;
     width:100%;max-width:480px;
-    height:50vh;min-height:260px;max-height:58vh;
+    /* v3.231: 「上部1割ほど低くして」——高さを約1割（50vh→45vh、
+       min/max-heightも同じ比率で）縮め、上端が少し下がるようにした。 */
+    height:45vh;min-height:234px;max-height:52vh;
     /* v3.229: 「何度言っても枠が消えない。端から端まで今の黄色の部分で
        覆って」との指摘。v3.228まではtextarea側の枠線・背景だけを直して
        いたが、実際に「枠」に見えていたのはパネル自身の地色（--ground）が
@@ -1194,8 +1203,12 @@
        いくら直しても、パネルの背景色そのものが縁取りのように見えて
        消えなかった。パネル自身の背景を.span-bg--markerと同じ色合いに
        し、パディングも無くして、角以外は本当に端から端までこの色だけに
-       なるようにした。 */
-    background:color-mix(in srgb,var(--partial) 14%,transparent);
+       なるようにした。
+       v3.231: 「背景が透けないように」との指摘——mixの相手が`transparent`
+       だと結局アルファ14%の半透明になり、後ろがはっきり透けて見えていた。
+       `transparent`の代わりに`var(--ground)`と混ぜ、不透明な淡い色の
+       ベタ塗りにした（色味はそのまま、透明度だけ無くす）。 */
+    background:color-mix(in srgb,var(--partial) 16%,var(--ground));
     border-radius:18px 18px 0 0;
     box-shadow:0 -6px 20px rgba(22,32,29,.2);
     z-index:40;display:flex;flex-direction:column;
@@ -1336,7 +1349,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.230";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.231";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
@@ -3874,9 +3887,13 @@ function renderSettings(){
     <p>操作を思い出したいときはこちら。別のタブで開きます。</p>
     <a class="btn primary" style="width:100%;text-decoration:none" target="_blank" rel="noopener"
        href="https://claude.ai/code/artifact/e88d1b1a-db2a-4077-9ff0-91295344d6b9">使い方を開く ↗</a>
-    <!-- v3.230: 「再読み込み」ボタンを使い方の下、同じ大きさ・見た目に移動
-         （元は画面最下部のバージョン表示の横に小さく付いていた）。 -->
-    <button type="button" class="btn primary" style="width:100%;margin-top:8px" data-act="reload-app">再読み込み</button>
+  </div>`;
+
+  // v3.231: 「再読み込みを使い方の枠に入れないで」との指摘で、使い方の
+  // カード内から出し、同じ大きさのまま独立した自分の枠に移した
+  // （v3.230時点では使い方カードの中に入れていた）。
+  html += `<div class="set-block">
+    <button type="button" class="btn primary" style="width:100%" data-act="reload-app">再読み込み</button>
   </div>`;
 
   html += setCard("appearance", "外観", ()=>
