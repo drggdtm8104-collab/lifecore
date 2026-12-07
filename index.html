@@ -507,11 +507,15 @@
     border-radius:10px;padding:9px 12px;font-size:12.5px;font-weight:500;
     box-shadow:var(--shadow);
     /* v3.204: 項目ごとに文言の長さが違うとボタン幅がバラバラだったため、
-       一番長い「ToDoリストに追加」（実測130.2px）+余白で幅を固定し、
-       短い項目は中央寄せにして揃える。v3.222: アイコン追加にあわせて
-       行内レイアウトに変更——アイコン＋文言を左詰めで並べる（中央寄せは
-       アイコンの無い頃の調整なので、アイコンができた今はもう不要）。 */
-    width:150px;display:flex;align-items:center;gap:8px;
+       一番長い「ToDoリストに追加」（実測130.2px、パディング24px＋枠2px
+       込みの値なので文言自体はおよそ104px）+余白で幅を固定し、短い項目は
+       中央寄せにして揃える。v3.222: アイコン追加にあわせて行内レイアウトに
+       変更——アイコン＋文言を左詰めで並べる（中央寄せはアイコンの無い頃の
+       調整なので、アイコンができた今はもう不要）。ただしアイコン(17px)＋
+       gap(8px)の分を幅に足し忘れ、150pxのままにしていたため文言が
+       見切れていた——指摘を受けて104(文言)+17(アイコン)+8(gap)+24(パディング)
+       +2(枠)=155px相当に、同じく数px分の余裕を足した162pxに修正。 */
+    width:162px;display:flex;align-items:center;gap:8px;
     overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   }
   .fab-menu button svg{width:17px;height:17px;flex:none;color:var(--primary)}
@@ -1238,7 +1242,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.222";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.223";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
