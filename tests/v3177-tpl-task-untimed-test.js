@@ -160,13 +160,21 @@ T.renderTemplates();
 
 // -------- 6. 時間未定のまま配置ずみのタスク行は、編集画面の開始時刻欄が
 //            空欄で表示される（"00:00"が補われていない） --------
+// v3.249: この開始欄はネイティブ<input type="time">から自前の時刻ピッカー
+// （timeRow、id="trTime"+行番号、.ts-input）に差し替えた——ネイティブの
+// 方は一度タップして何も選ばず離れただけでも端末によって00:00などの値が
+// 入ってしまうことがあり、「時間未指定のタスクが変な時間に実施するように
+// 見える」という不具合の原因になっていた。
 T.db.templates[0].tasks = [{ taskId:"watertask", time:null, mins:null }];
 T.state._tplDraft = null;
 T.renderTemplates();
 {
   const html = elStore.main._html;
-  ok("配置ずみタスク行の開始時刻欄は空欄で表示される", /data-f="time" value=""/.test(html));
-  ok("\"00:00\"が補われて表示されたりしない", !/data-f="time" value="00:00"/.test(html));
+  ok("配置ずみタスク行の開始時刻欄は空欄で表示される", /id="trTime0" value=""/.test(html));
+  ok("\"00:00\"が補われて表示されたりしない", !/id="trTime0" value="00:00"/.test(html));
+  ok("開始欄はネイティブtype=\"time\"ではなく自前ピッカー（.ts-input）になっている", /class="ts-input"[^>]*id="trTime0"/.test(html));
+  const tasksBlock = html.match(/<div class="tpl-editor" id="tplTasks">[\s\S]*?<\/div>\s*<\/div>\s*<p class="set-block"/);
+  ok("「配置するタスク」ブロック内にネイティブ<input type=\"time\">は残っていない", !!tasksBlock && !tasksBlock[0].includes('<input type="time"'));
 }
 
 console.log(fail === 0 ? "\nALL PASS" : `\n${fail} FAILURES`);

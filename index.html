@@ -1430,7 +1430,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.248";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.249";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
@@ -4013,12 +4013,19 @@ function renderTemplates(){
       html += `<div class="tl-hint">まだありません。登録ずみのタスクから選んで置けます。</div>`;
     }
     html += `<div class="tpl-editor" id="tplTasks">`;
+    // v3.249: 「時間未指定のタスクが変な時間に実施するように見えてる」
+    // との指摘。この行の「開始」欄はネイティブ<input type="time">で、
+    // 一度タップして何も選ばずに離れただけでも端末によって00:00などの
+    // 値が入ってしまうことがあり、JS側から確実に空欄を保証できない——
+    // これはまさに自前の時刻ピッカー（timeRow、.ts-input）を作った理由
+    // そのもの（v3.208のコード冒頭のコメント参照）だが、この行だけ対応が
+    // 漏れていた。他の時刻欄と同じ自前ピッカー＋クリアボタンに差し替える。
     (draft.tasks||[]).forEach((r,i)=>{
       html += `<div class="tpl-task-line tpl-line" data-i="${i}" data-taskid="${esc(r.taskId)}">
         <div class="tt-name">${esc(nameOf(r.taskId))}</div>
         <button class="mini-x" data-act="tpl-task-del" data-i="${i}" aria-label="削除">×</button>
         <div class="tl-r2">
-          <label>開始（空欄可） <input type="time" data-f="time" value="${esc(r.time||"")}"></label>
+          ${timeRow("開始（空欄可）", "trTime"+i, r.time||"", clearTimeBtn("trTime"+i))}
           <label>所要 <input type="number" data-f="mins" value="${r.mins ?? ""}" min="1" placeholder="分">分</label>
         </div>
       </div>`;
@@ -5836,9 +5843,11 @@ function readTplEditor(){
   });
   // task placements。v3.177: 予定(plans)行とは違い、タスクの配置は開始時刻を
   // 空欄のまま（時間未定）にできるので、"00:00"を補わずそのまま空欄を保つ。
+  // v3.249: 開始欄はtimeRow()の自前ピッカー（id="trTime"+行番号）に変更
+  // したので、[data-f="time"]ではなくそのidで読む。
   const taskLines = [...document.querySelectorAll("#tplTasks .tpl-task-line")];
   draft.tasks = taskLines.map(line=>{
-    const time    = line.querySelector('[data-f="time"]').value || null;
+    const time    = document.getElementById("trTime"+line.dataset.i)?.value || null;
     const rawMins = (line.querySelector('[data-f="mins"]').value || "").trim();
     let mins = rawMins === "" ? null : (parseInt(rawMins,10) || null);
     if(mins === 0) mins = null;
