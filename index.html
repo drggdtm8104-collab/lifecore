@@ -902,6 +902,12 @@
   .set-c-body p:first-child{margin-top:0}
   .set-c-body p:last-of-type{margin-bottom:8px}
   .tpl-pick{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:6px}
+  /* v3.244: 曜日ごとの自動配置の設定行。曜日ラベル＋選択チップ（.seg）を
+     1行に収め、チップが折り返しても曜日ラベルは常に左端に残るようにする。 */
+  .wd-tpl-rows{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+  .wd-tpl-row{display:flex;align-items:flex-start;gap:8px}
+  .wd-tpl-label{flex:none;width:18px;padding-top:7px;font-size:12.5px;color:var(--muted);text-align:center}
+  .wd-tpl-pick{flex-wrap:wrap}
   .tpl-editor{margin-top:10px;display:flex;flex-direction:column;gap:4px}
   .tpl-rec-tag{
     font-family:var(--font-body);font-size:10px;color:var(--primary-ink);
@@ -1415,7 +1421,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.242";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.244";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
@@ -2852,6 +2858,24 @@ function applyTemplate(d, tplId){
   save();
 }
 
+// v3.244: 「曜日ごとにテンプレを登録して、毎日自動でその曜日のテンプレが
+// 配置されるようにしたい」との要望で追加。db.weekdayTpl（曜日番号0(日)〜6(土)
+// → テンプレID）を見て、その日をまだ一度も触っていない（テンプレが
+// 一度も決まっていない）時だけ自動適用する。
+// - 手動で別のテンプレを選んだ日・手動で「テンプレを外した」日
+//   （dayMeta.noAutoTpl、clearTemplateForDay参照）には絶対に上書きしない。
+// - 過去の日には適用しない（既に終わった日に後からタスクが生えるのは
+//   不自然なため、today以降だけが対象）。
+function ensureAutoTemplate(d){
+  if(d < todayStr()) return;
+  const meta = db.dayMeta[d];
+  if(meta && (meta.templateId || meta.noAutoTpl)) return;
+  const wd = parseDstr(d).getDay();
+  const tplId = db.weekdayTpl && db.weekdayTpl[wd];
+  if(!tplId || !db.templates.find(t=>t.id===tplId)) return;
+  applyTemplate(d, tplId);
+}
+
 /* テンプレートを外す: テンプレ由来で未着手のタスク実施と、テンプレ由来の予定を消す。
    個別に追加したタスクや予定、すでに完了・一部実施したタスクはそのまま残る。
    「テンプレ由来」の判定はタスクについては fromTpl フラグに加えて、フラグの無い
@@ -2868,7 +2892,11 @@ function clearTemplateForDay(d){
     if(o.status!=="planned") return true;
     return !(o.fromTpl || tplTaskIds.has(o.taskId));
   });
-  if(db.dayMeta[d]){ delete db.dayMeta[d].templateId; delete db.dayMeta[d].tplPlansCopied; }
+  // v3.244: 「外した」こと自体を覚えておく（noAutoTpl）。これが無いと、次に
+  // この日を開いた時にensureAutoTemplate()が曜日の既定テンプレを再適用して
+  // しまい、「外した」操作が意味を持たなくなる。
+  db.dayMeta[d] = Object.assign({}, db.dayMeta[d], { noAutoTpl: true });
+  delete db.dayMeta[d].templateId; delete db.dayMeta[d].tplPlansCopied;
   save();
 }
 
@@ -2918,6 +2946,12 @@ function applyTheme(){
 // 描画が失敗した場合は、空白のまま放置せず、再読み込みを促す文言を
 // 表示する。
 function render(){
+  // v3.244: スケジュール画面で見ている日に、曜日の既定テンプレをまだ一度も
+  // 適用していなければここで自動的に適用する（詳細はensureAutoTemplate参照）。
+  if(state.tab==="today"){
+    try{ ensureAutoTemplate(state.date); }
+    catch(e){ console.error("ensureAutoTemplate failed", e); }
+  }
   applyTheme();
   try{ renderHeader(); }
   catch(e){ console.error("renderHeader failed", e); }
@@ -3860,6 +3894,24 @@ function renderTemplates(){
     ${db.templates.map(t=>`<button class="btn ${t.id===tplId?"primary":""}" data-act="set-tpl" data-id="${t.id}">${esc(t.name)}</button>`).join("")}
     <button class="btn" data-act="tpl-new">＋ テンプレートを追加</button>
   </div>`;
+  // v3.244: 「曜日ごとにテンプレを登録して、毎日自動配置」との要望で追加。
+  // 曜日ごとに既定のテンプレを決めておくと、その曜日の日をまだ一度も触って
+  // いない時だけ自動で適用される（手動で選んだ日・外した日には触れない。
+  // 詳細はensureAutoTemplate参照）。
+  html += `<div class="sec-title" style="margin:16px 2px 4px"><span>曜日ごとの自動配置</span></div>
+  <p class="sheet-sub">その曜日をまだ一度も決めていない日にだけ、ここで選んだテンプレが自動で入ります。手動で選んだ日・外した日には影響しません。</p>
+  <div class="wd-tpl-rows">
+    ${WD.map((label,wd)=>{
+      const cur = db.weekdayTpl && db.weekdayTpl[wd];
+      return `<div class="wd-tpl-row">
+        <span class="wd-tpl-label">${label}</span>
+        <div class="seg wd-tpl-pick">
+          <button class="${!cur?"on":""}" data-act="wd-tpl-set" data-wd="${wd}" data-id="">なし</button>
+          ${db.templates.map(t=>`<button class="${cur===t.id?"on":""}" data-act="wd-tpl-set" data-wd="${wd}" data-id="${t.id}">${esc(t.name)}</button>`).join("")}
+        </div>
+      </div>`;
+    }).join("")}
+  </div>`;
   if(tpl){
     const tv = state.tplView === "edit" ? "edit" : "timeline";
     const nameOf = tid => db.tasks.find(x=>x.id===tid)?.name || "(削除済みタスク)";
@@ -3937,6 +3989,7 @@ function renderTemplates(){
       <div style="display:flex;gap:8px;margin-top:10px">
         <button class="btn primary" data-act="tpl-save" style="margin-left:auto">保存</button>
       </div>
+      <button class="btn" style="margin-top:8px" data-act="tpl-dup">このテンプレートを複製</button>
       ${db.templates.length>1 ? `<button class="btn" style="margin-top:8px;color:var(--over);border-color:var(--over)" data-act="tpl-del">このテンプレートを削除</button>` : ""}
     </div>`;
     }
@@ -5375,6 +5428,12 @@ document.addEventListener("click", e=>{
       const sc = M.scrollTop; render(); M.scrollTop = sc;
       break;
     }
+    case "wd-tpl-set": {
+      const wd = +el.dataset.wd;
+      db.weekdayTpl = db.weekdayTpl || {};
+      if(id) db.weekdayTpl[wd] = id; else delete db.weekdayTpl[wd];
+      save(); render(); break;
+    }
     case "tpl-new": {
       const nid = uid();
       db.templates.push({ id:nid, name:"新しいテンプレート",
@@ -5387,6 +5446,21 @@ document.addEventListener("click", e=>{
       state.settingsTplId = nid;
       state._tplDraft = null;   // 新しいテンプレの下書きは次の render で作り直す
       save(); render(); toast("テンプレートを追加しました"); break;
+    }
+    // v3.243: 「複製できるんだっけ」との指摘で追加。似たテンプレを作る時に
+    // ゼロから入力し直す手間を減らす。保存済みの内容（db.templates）を複製する
+    // ——編集中の未保存の下書きがあっても、それは複製に含めない（tpl-delと
+    // 同じく、保存済みデータだけを対象にする方が挙動が分かりやすいため）。
+    case "tpl-dup": {
+      const src = db.templates.find(t=>t.id===(state.settingsTplId||db.templates[0]?.id));
+      if(!src) break;
+      const nid = uid();
+      db.templates.push({ id:nid, name: src.name + "のコピー",
+        plans: JSON.parse(JSON.stringify(src.plans||[])),
+        tasks: JSON.parse(JSON.stringify(src.tasks||[])) });
+      state.settingsTplId = nid;
+      state._tplDraft = null;
+      save(); render(); toast("テンプレートを複製しました"); break;
     }
     case "tpl-del": {
       if(db.templates.length <= 1){ toast("最後の1つは削除できません"); break; }
