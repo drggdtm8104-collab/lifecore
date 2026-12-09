@@ -906,9 +906,16 @@
      ボタン1つを1行に収める。
      v3.246: 「曜日の数だけ全テンプレ名が並ぶのは冗長」との指摘で、各行に
      全テンプレのチップを並べる方式(.seg)から、ボタン1つ+一覧シート
-     （sheetPickWeekdayTemplate）を開く方式に変更した。 */
-  .wd-tpl-rows{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
-  .wd-tpl-row{display:flex;align-items:center;gap:10px}
+     （sheetPickWeekdayTemplate）を開く方式に変更した。
+     v3.247: 「左端以外のスペースが余って無駄」との指摘で、値を右端まで
+     寄せ（.hn-edit、margin-left:auto）、行自体も履歴タブの.hist-hと
+     同じ下線付きのリスト行の見た目にして、左右を無駄なく使うようにした。 */
+  .wd-tpl-rows{display:flex;flex-direction:column;margin-bottom:10px}
+  .wd-tpl-row{
+    display:flex;align-items:center;gap:10px;
+    padding:7px 2px;border-bottom:1px solid var(--hairline);
+  }
+  .wd-tpl-row:last-child{border-bottom:none}
   .wd-tpl-label{flex:none;width:18px;font-size:12.5px;color:var(--muted);text-align:center}
   .tpl-editor{margin-top:10px;display:flex;flex-direction:column;gap:4px}
   .tpl-rec-tag{
@@ -1423,7 +1430,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.246";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.247";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
@@ -3911,6 +3918,11 @@ function renderTemplates(){
   // なる。1行は「曜日ラベル＋選択中のテンプレ名の小さいボタン1つ」に
   // 圧縮し、タップすると一覧シート（sheetPickWeekdayTemplate、今日の
   // テンプレを選ぶsheetPickTemplateと同じ見た目）が開く方式に変更した。
+  // v3.247: 「左端以外のスペースが余って無駄」との指摘。ボタンが内容分の
+  // 幅しか取らず、ラベルの右に大きな空白が残っていた。右端に値を寄せて
+  // 行の幅をちゃんと使う、履歴タブの「この日を編集 ›」と同じ見た目
+  // （.hn-edit、テキストリンク＋`›`）に変更した。省略もやめ、テンプレ名を
+  // そのまま出す（右寄せの1項目だけなので省略の必要が無くなったため）。
   html += `<div class="sec-title" style="margin:16px 2px 4px"><span>曜日ごとの自動配置</span></div>
   <p class="sheet-sub">その曜日をまだ一度も決めていない日にだけ、ここで選んだテンプレが自動で入ります。手動で選んだ日・外した日には影響しません。</p>
   <div class="wd-tpl-rows">
@@ -3920,7 +3932,7 @@ function renderTemplates(){
       const curTpl = curId && db.templates.find(t=>t.id===curId);
       return `<div class="wd-tpl-row">
         <span class="wd-tpl-label">${label}</span>
-        <button class="btn tiny ${curTpl?"":"ghost"}" data-act="wd-tpl-pick-open" data-wd="${wd}">${curTpl ? esc(tplNameShort(curTpl.name)) : "なし"}</button>
+        <button class="hn-edit" style="margin-left:auto" data-act="wd-tpl-pick-open" data-wd="${wd}">${curTpl ? esc(curTpl.name) : "なし"} ›</button>
       </div>`;
     }).join("")}
   </div>`;

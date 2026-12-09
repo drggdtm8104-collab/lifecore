@@ -179,6 +179,15 @@ ok("曜日ラベル（日〜土）が出る", ["日","月","火","水","木","�
     (html.match(/data-act="wd-tpl-pick-open"/g) || []).length === 7);
 }
 
+// v3.247: 「左端以外のスペースが余って無駄」との指摘で、値を右端に寄せる
+// 見た目（.hn-edit、margin-left:auto、末尾に›）に変更。
+{
+  const html = elStore.main._html;
+  ok("現在のテンプレ名が右寄せのリンク風ボタンで出る（.hn-edit）",
+    /class="hn-edit" style="margin-left:auto" data-act="wd-tpl-pick-open"/.test(html));
+  ok("値の末尾に›が付く（他の「編集 ›」と同じ見た目）", html.includes("›</button>"));
+}
+
 T.db.weekdayTpl = { 1: "tpl-off" };
 dispatchClick("wd-tpl-pick-open", { wd:"1" });
 {
