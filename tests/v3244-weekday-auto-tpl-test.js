@@ -158,5 +158,16 @@ T.renderTemplates();
 ok("テンプレート画面に曜日ごとの自動配置の見出しが出る", elStore.main._html.includes("曜日ごとの自動配置"));
 ok("曜日ラベル（日〜土）が出る", ["日","月","火","水","木","金","土"].every(w=>elStore.main._html.includes(w)));
 
+// v3.245: 「月曜始まりにして」との指摘で、表示順だけ月〜日に変更
+// （data-wd自体はJSのgetDay()基準＝日=0のまま、表示の並びだけ変える）。
+{
+  const html = elStore.main._html;
+  const order = ["月","火","水","木","金","土","日"].map(w=>html.indexOf(`<span class="wd-tpl-label">${w}</span>`));
+  ok("曜日の行は月曜始まりの順で並ぶ", order.every((pos,i)=> i===0 || order[i-1] < pos));
+  ok("月曜の行のdata-wdはgetDay()基準の1のまま", html.includes(`<span class="wd-tpl-label">月</span>`) &&
+    new RegExp(`月</span>[\\s\\S]*?data-wd="1"`).test(html));
+  ok("日曜の行のdata-wdはgetDay()基準の0のまま", new RegExp(`日</span>[\\s\\S]*?data-wd="0"`).test(html));
+}
+
 console.log(fail === 0 ? "\nALL PASS" : `\n${fail} FAILURES`);
 process.exit(fail ? 1 : 0);
