@@ -1430,7 +1430,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.249";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.250";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
@@ -3973,12 +3973,22 @@ function renderTemplates(){
         html += `<div class="tl-hint">行がありません。「編集」で追加してください。</div>`;
       } else {
         html += `<div class="tl" style="margin-top:8px">`;
+        // v3.250: 「時間指定がないタスク」の指摘で発覚。timeKey(null)は
+        // ソート専用の巨大な番兵値(1e9)を返す仕様で、それ自体は「時間未定を
+        // 常に最後に並べる」という目的で正しい。ただこのタイムライン表示は
+        // その番兵値をそのままkeyToLabel()に渡して時刻として表示してしまい、
+        // "16666666:40"のような文字列になっていた——時間の概念が無い行には
+        // そもそも時刻表示をせず「時間未定」と出す。
         rows.forEach(b=>{
+          const untimed = !b.time;
           const k = timeKey(b.time);
-          const end = b.mins ? ` <span class="blk-end">${keyToLabel(k)}–${keyToLabel(k+b.mins)} ・ ${fmtDur(b.mins)}</span>` : "";
+          const timeLabel = untimed ? "時間未定" : keyToLabel(k);
+          const end = !untimed && b.mins ? ` <span class="blk-end">${keyToLabel(k)}–${keyToLabel(k+b.mins)} ・ ${fmtDur(b.mins)}</span>`
+                    : untimed && b.mins ? ` <span class="blk-end">${fmtDur(b.mins)}</span>`
+                    : "";
           const tag = b.kind==="task" ? ` <span class="tpl-rec-tag">タスク</span>` : "";
           const noteHTML = b.note ? `<div class="mk-note">${esc(b.note)}</div>` : "";
-          html += `<div class="tl-row"><div class="tl-time">${esc(keyToLabel(k))}</div><span class="tl-node block-node"></span><div class="tl-body"><span class="tl-blocklabel">${esc(b.label||"(無題)")}${end}${tag}</span>${noteHTML}</div></div>`;
+          html += `<div class="tl-row"><div class="tl-time">${esc(timeLabel)}</div><span class="tl-node block-node"></span><div class="tl-body"><span class="tl-blocklabel">${esc(b.label||"(無題)")}${end}${tag}</span>${noteHTML}</div></div>`;
         });
         html += `</div>`;
       }
@@ -4208,7 +4218,9 @@ function sheetPickTemplate(){
     return [
       ...(t.plans||[]).map(b=>({time:b.time,label:b.label})),
       ...(t.tasks||[]).map(r=>({time:r.time,label:nm(r.taskId)})),
-    ].sort((a,b)=>timeKey(a.time)-timeKey(b.time)).slice(0,4).map(b=>esc(b.time+" "+b.label)).join(" ・ ");
+    // v3.250: b.timeがnull（時間未定）の行は、そのまま文字列結合すると
+    // "null 〜"と表示されてしまっていた。
+    ].sort((a,b)=>timeKey(a.time)-timeKey(b.time)).slice(0,4).map(b=>esc((b.time||"時間未定")+" "+b.label)).join(" ・ ");
   };
   const hasTpl = !!(db.dayMeta[state.date] && db.dayMeta[state.date].templateId);
   openSheet(`<h2>今日のテンプレート</h2>
@@ -4235,7 +4247,9 @@ function sheetPickWeekdayTemplate(wd){
     return [
       ...(t.plans||[]).map(b=>({time:b.time,label:b.label})),
       ...(t.tasks||[]).map(r=>({time:r.time,label:nm(r.taskId)})),
-    ].sort((a,b)=>timeKey(a.time)-timeKey(b.time)).slice(0,4).map(b=>esc(b.time+" "+b.label)).join(" ・ ");
+    // v3.250: b.timeがnull（時間未定）の行は、そのまま文字列結合すると
+    // "null 〜"と表示されてしまっていた。
+    ].sort((a,b)=>timeKey(a.time)-timeKey(b.time)).slice(0,4).map(b=>esc((b.time||"時間未定")+" "+b.label)).join(" ・ ");
   };
   const curId = db.weekdayTpl && db.weekdayTpl[wd];
   openSheet(`<h2>${esc(WD[wd])}曜日の既定テンプレ</h2>
