@@ -169,5 +169,27 @@ ok("曜日ラベル（日〜土）が出る", ["日","月","火","水","木","�
   ok("日曜の行のdata-wdはgetDay()基準の0のまま", new RegExp(`日</span>[\\s\\S]*?data-wd="0"`).test(html));
 }
 
+// -------- 7. v3.246: 「曜日の数だけ全テンプレ名が並ぶのは冗長」との指摘で、
+//            各行はボタン1つに圧縮し、タップで一覧シートを開く方式に変更 --------
+{
+  const html = elStore.main._html;
+  ok("曜日1行あたりのテンプレ名チップの数は増えない（ボタン1つに圧縮）",
+    !html.includes(`data-act="wd-tpl-set" data-wd="1"`));
+  ok("各行はdata-act=\"wd-tpl-pick-open\"のボタン1つになっている",
+    (html.match(/data-act="wd-tpl-pick-open"/g) || []).length === 7);
+}
+
+T.db.weekdayTpl = { 1: "tpl-off" };
+dispatchClick("wd-tpl-pick-open", { wd:"1" });
+{
+  const sheetHtml = elStore.sheet._html;
+  ok("一覧シートが開く（曜日名が見出しに出る）", sheetHtml.includes("月曜日の既定テンプレ"));
+  ok("テンプレの一覧（なし＋登録ずみテンプレ）が並ぶ", sheetHtml.includes("平日") && sheetHtml.includes("休日") && sheetHtml.includes("なし"));
+  ok("現在選ばれているものに印が付く", sheetHtml.includes("休日（現在）"));
+}
+dispatchClick("wd-tpl-set", { wd:"1", id:"tpl-home" });
+ok("シート内の一覧をタップするとdb.weekdayTplが更新される", T.db.weekdayTpl[1] === "tpl-home");
+ok("選ぶとシートが閉じる", elStore.sheet._html === "");
+
 console.log(fail === 0 ? "\nALL PASS" : `\n${fail} FAILURES`);
 process.exit(fail ? 1 : 0);

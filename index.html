@@ -902,12 +902,14 @@
   .set-c-body p:first-child{margin-top:0}
   .set-c-body p:last-of-type{margin-bottom:8px}
   .tpl-pick{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:6px}
-  /* v3.244: 曜日ごとの自動配置の設定行。曜日ラベル＋選択チップ（.seg）を
-     1行に収め、チップが折り返しても曜日ラベルは常に左端に残るようにする。 */
+  /* v3.244: 曜日ごとの自動配置の設定行。曜日ラベル＋現在のテンプレ名の
+     ボタン1つを1行に収める。
+     v3.246: 「曜日の数だけ全テンプレ名が並ぶのは冗長」との指摘で、各行に
+     全テンプレのチップを並べる方式(.seg)から、ボタン1つ+一覧シート
+     （sheetPickWeekdayTemplate）を開く方式に変更した。 */
   .wd-tpl-rows{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
-  .wd-tpl-row{display:flex;align-items:flex-start;gap:8px}
-  .wd-tpl-label{flex:none;width:18px;padding-top:7px;font-size:12.5px;color:var(--muted);text-align:center}
-  .wd-tpl-pick{flex-wrap:wrap}
+  .wd-tpl-row{display:flex;align-items:center;gap:10px}
+  .wd-tpl-label{flex:none;width:18px;font-size:12.5px;color:var(--muted);text-align:center}
   .tpl-editor{margin-top:10px;display:flex;flex-direction:column;gap:4px}
   .tpl-rec-tag{
     font-family:var(--font-body);font-size:10px;color:var(--primary-ink);
@@ -1421,7 +1423,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.245";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.246";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
@@ -3903,18 +3905,22 @@ function renderTemplates(){
   // ままで変えていない——ensureAutoTemplate()・weekStart()など既存の
   // 曜日判定コードは全部getDay()基準なので、表示の並び順だけをここで
   // 入れ替え、データのキー自体はこれまで通りにして影響範囲を抑える。
+  // v3.246: 「内容が変わるからわざわざ実装した」——つまり曜日ごとに別の
+  // テンプレを割り当てる使い方が前提になる。それなら1行ごとに全テンプレ名を
+  // 並べる(.segのチップ行)のは、曜日7行×テンプレ7個前後で画面が冗長に
+  // なる。1行は「曜日ラベル＋選択中のテンプレ名の小さいボタン1つ」に
+  // 圧縮し、タップすると一覧シート（sheetPickWeekdayTemplate、今日の
+  // テンプレを選ぶsheetPickTemplateと同じ見た目）が開く方式に変更した。
   html += `<div class="sec-title" style="margin:16px 2px 4px"><span>曜日ごとの自動配置</span></div>
   <p class="sheet-sub">その曜日をまだ一度も決めていない日にだけ、ここで選んだテンプレが自動で入ります。手動で選んだ日・外した日には影響しません。</p>
   <div class="wd-tpl-rows">
     ${[1,2,3,4,5,6,0].map(wd=>{
       const label = WD[wd];
-      const cur = db.weekdayTpl && db.weekdayTpl[wd];
+      const curId = db.weekdayTpl && db.weekdayTpl[wd];
+      const curTpl = curId && db.templates.find(t=>t.id===curId);
       return `<div class="wd-tpl-row">
         <span class="wd-tpl-label">${label}</span>
-        <div class="seg wd-tpl-pick">
-          <button class="${!cur?"on":""}" data-act="wd-tpl-set" data-wd="${wd}" data-id="">なし</button>
-          ${db.templates.map(t=>`<button class="${cur===t.id?"on":""}" data-act="wd-tpl-set" data-wd="${wd}" data-id="${t.id}">${esc(t.name)}</button>`).join("")}
-        </div>
+        <button class="btn tiny ${curTpl?"":"ghost"}" data-act="wd-tpl-pick-open" data-wd="${wd}">${curTpl ? esc(tplNameShort(curTpl.name)) : "なし"}</button>
       </div>`;
     }).join("")}
   </div>`;
@@ -4188,6 +4194,34 @@ function sheetPickTemplate(){
       <button class="btn ghost" style="flex:0;color:var(--over)" data-act="clear-tpl">テンプレをクリア</button>
       <button class="btn ghost" data-act="close-sheet">キャンセル</button>
     </div>` : `<div class="sheet-actions"><button class="btn ghost" data-act="close-sheet">キャンセル</button></div>`}`);
+}
+
+// v3.246: 「曜日ごとの自動配置」の各行から開く一覧シート。曜日7行それぞれに
+// 全テンプレ名のチップを並べると画面が冗長になるため、sheetPickTemplate()
+// と同じ見た目（名前＋中身のプレビュー付きの縦一覧）の一覧をこちらでも
+// 再利用し、1行はボタン1つに圧縮した。
+function sheetPickWeekdayTemplate(wd){
+  const preview = t => {
+    const nm = tid => db.tasks.find(x=>x.id===tid)?.name || "?";
+    return [
+      ...(t.plans||[]).map(b=>({time:b.time,label:b.label})),
+      ...(t.tasks||[]).map(r=>({time:r.time,label:nm(r.taskId)})),
+    ].sort((a,b)=>timeKey(a.time)-timeKey(b.time)).slice(0,4).map(b=>esc(b.time+" "+b.label)).join(" ・ ");
+  };
+  const curId = db.weekdayTpl && db.weekdayTpl[wd];
+  openSheet(`<h2>${esc(WD[wd])}曜日の既定テンプレ</h2>
+    <p class="sheet-sub">この曜日をまだ一度も決めていない日に、自動で入るテンプレを選びます。</p>
+    <div class="tasklist" style="margin-top:8px">
+      <button class="task-item" data-act="wd-tpl-set" data-wd="${wd}" data-id="">
+        <div style="flex:1"><div class="ti-name">なし${!curId ? "（現在）" : ""}</div>
+        <div class="ti-meta">自動では何も入れない</div></div>
+      </button>
+      ${db.templates.map(t=>`<button class="task-item" data-act="wd-tpl-set" data-wd="${wd}" data-id="${t.id}">
+        <div style="flex:1"><div class="ti-name">${esc(t.name)}${curId===t.id ? "（現在）" : ""}</div>
+        <div class="ti-meta">${preview(t)} …</div></div>
+      </button>`).join("")}
+    </div>
+    <div class="sheet-actions"><button class="btn ghost" data-act="close-sheet">キャンセル</button></div>`);
 }
 
 /* -- pick a registered task to place into the template being edited.
@@ -5434,11 +5468,13 @@ document.addEventListener("click", e=>{
       const sc = M.scrollTop; render(); M.scrollTop = sc;
       break;
     }
+    // v3.246: 曜日の行をタップすると一覧シートを開く（sheetPickWeekdayTemplate参照）。
+    case "wd-tpl-pick-open": sheetPickWeekdayTemplate(+el.dataset.wd); break;
     case "wd-tpl-set": {
       const wd = +el.dataset.wd;
       db.weekdayTpl = db.weekdayTpl || {};
       if(id) db.weekdayTpl[wd] = id; else delete db.weekdayTpl[wd];
-      save(); render(); break;
+      closeSheet(); save(); render(); break;
     }
     case "tpl-new": {
       const nid = uid();
