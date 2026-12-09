@@ -1430,7 +1430,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.247";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.248";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
@@ -2985,9 +2985,14 @@ function render(){
   catch(e){ console.error("renderTabbar failed", e); }
   try{
     const showFab = state.tab==="today" || state.tab==="tasks" || state.tab==="notes";
+    // v3.248: 「テンプレを開いても一番上への移動はできるように」との指摘。
+    // 「＋」の方のFABはテンプレート画面では意味を持たない（タスク追加は
+    // 専用の「＋ 追加」ボタンで行う）ため出さないが、「ページの先頭へ」
+    // （FABTOP）だけはテンプレート画面でも出す。
+    const showFabTop = showFab || state.tab==="templates";
     FAB.hidden = !showFab;
-    FABTOP.hidden = !showFab;   // v3.151: 「ページの先頭へ」もFABと同じ条件で出す
-    M.classList.toggle("has-fab", showFab);
+    FABTOP.hidden = !showFabTop;
+    M.classList.toggle("has-fab", showFabTop);
     if(state.tab!=="today"){ FABM.hidden = true; }   // the FAB menu is a today-only thing
     // v3.226: 「ちょこっとメモ」もスケジュールタブ限定。タブを離れたら
     // パネルが開いていれば保存して閉じる。
@@ -3947,6 +3952,16 @@ function renderTemplates(){
       <button class="${tv==="timeline"?"on":""}" data-act="tpl-view" data-v="timeline">タイムライン</button>
       <button class="${tv==="edit"?"on":""}" data-act="tpl-view" data-v="edit">編集</button>
     </div>`;
+    // v3.248: 「複製、削除、保存ボタンは1行に収まるように」「編集画面じゃ
+    // なくても複製できるように」との要望。以前は複製・削除ボタンが「編集」
+    // ビューの中だけにあり、それぞれ別の行に縦に並んでいた。タイムライン／
+    // 編集どちらでも出る共通の1行に移し、ラベルも短くして収まりやすくした
+    // （保存は下書きの確定なので、編集ビューの時だけこの行に出す）。
+    html += `<div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+      <button class="btn ghost" data-act="tpl-dup">複製</button>
+      ${db.templates.length>1 ? `<button class="btn ghost" style="color:var(--over);border-color:var(--over)" data-act="tpl-del">削除</button>` : ""}
+      ${tv==="edit" ? `<button class="btn primary" style="margin-left:auto" data-act="tpl-save">保存</button>` : ""}
+    </div>`;
 
     if(tv === "timeline"){
       const rows = [
@@ -4009,12 +4024,7 @@ function renderTemplates(){
       </div>`;
     });
     html += `</div>
-      <p class="set-block" style="border:none;box-shadow:none;padding:0;margin:10px 0 0;font-size:11.5px;color:var(--muted)">ここでの変更は「保存」を押すまで確定しません（今日のスケジュールにも影響しません）。</p>
-      <div style="display:flex;gap:8px;margin-top:10px">
-        <button class="btn primary" data-act="tpl-save" style="margin-left:auto">保存</button>
-      </div>
-      <button class="btn" style="margin-top:8px" data-act="tpl-dup">このテンプレートを複製</button>
-      ${db.templates.length>1 ? `<button class="btn" style="margin-top:8px;color:var(--over);border-color:var(--over)" data-act="tpl-del">このテンプレートを削除</button>` : ""}
+      <p class="set-block" style="border:none;box-shadow:none;padding:0;margin:10px 0 0;font-size:11.5px;color:var(--muted)">ここでの変更は「保存」を押すまで確定しません（今日のスケジュールにも影響しません）。保存・複製・削除は上部のボタンから。</p>
     </div>`;
     }
   }
