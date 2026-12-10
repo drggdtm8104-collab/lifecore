@@ -1430,7 +1430,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.250";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.251";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
@@ -5554,6 +5554,11 @@ document.addEventListener("click", e=>{
       askConfirm(`テンプレート「${tpl.name}」を削除しますか？`, ()=>{
         db.templates = db.templates.filter(t=>t.id!==tpl.id);
         Object.keys(db.dayMeta).forEach(d=>{ if(db.dayMeta[d] && db.dayMeta[d].templateId===tpl.id) delete db.dayMeta[d].templateId; });
+        // v3.251: 曜日の既定（db.weekdayTpl）が削除したテンプレを指していると、
+        // idだけが残って「なし」として動く（ensureAutoTemplateが存在チェックで
+        // 弾くため実害は無い）が、曜日選択シートの「（現在）」表示が出なくなり
+        // 見た目上どれが既定か分からなくなる。削除時にここも一緒に外す。
+        if(db.weekdayTpl) Object.keys(db.weekdayTpl).forEach(wd=>{ if(db.weekdayTpl[wd]===tpl.id) delete db.weekdayTpl[wd]; });
         state.settingsTplId = db.templates[0].id;
         state._tplDraft = null;
         save(); render(); toast("削除しました");
