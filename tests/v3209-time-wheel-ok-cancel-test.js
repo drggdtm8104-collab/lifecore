@@ -101,7 +101,7 @@ try{
   process.exit(1);
 }
 vm.runInContext(`globalThis.__t = {
-  openTimeWheel, closeTimeWheel, confirmTimeWheel, twInitialValue, twBuildCol,
+  openTimeWheel, closeTimeWheel, confirmTimeWheel, twInitialValue, twBuildCol, setTwMinStep,
   get twTargetId(){ return twTargetId; }, TW_ITEM_H,
 };`, sandbox);
 const T = sandbox.__t;
@@ -122,7 +122,10 @@ function dispatchClick(dataAct, extra){
 
 // 1) 開始が設定済み・終了が空欄の状態で終了欄を開き、ホイールをスクロール
 //    しても（＝確定前）、対象欄はまだ書き換わらない。
+// v3.253で分刻みの既定が5分になったため、この項目（分単位での厳密な
+// スクロール位置の検証）は明示的に1分刻みへ切り替えてから行う。
 {
+  T.setTwMinStep(1);
   const start = getEl("mkStart"); start.value = "11:00";
   const end = getEl("mkEnd"); end.value = "";
   T.openTimeWheel("mkEnd", "終了");

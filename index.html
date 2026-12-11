@@ -1402,8 +1402,8 @@
     <div class="tw-head">
       <span id="twLabel">時刻</span>
       <div class="tw-min-toggle" id="twMinToggle">
-        <button type="button" class="tw-min-btn on" data-act="tw-min-step" data-v="1">1分</button>
-        <button type="button" class="tw-min-btn" data-act="tw-min-step" data-v="5">5分</button>
+        <button type="button" class="tw-min-btn" data-act="tw-min-step" data-v="1">1分</button>
+        <button type="button" class="tw-min-btn on" data-act="tw-min-step" data-v="5">5分</button>
       </div>
     </div>
     <div class="tw-cols">
@@ -1430,7 +1430,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.252";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.253";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
@@ -1664,7 +1664,9 @@ let twScrollTimers = {};  // 列ごとのdebounceタイマー
 // は残したまま、分の列だけ1分／5分で切り替えられるようにする——ざっくり
 // 選ぶときは5分刻みの方が目的の時刻までのスクロール量が少なく速い。
 // セッション中は選んだ刻みを覚えておく（db保存までは不要な軽い好みのため）。
-let twMinStep = 1;
+// v3.253: 「時間設定する画面はいつも5分単位の方をデフォルトにして」との
+// 指示で、初期値を1分→5分に変更。
+let twMinStep = 5;
 
 // 開く時点の初期値: (1) 既に値があればそれ、(2) 終了欄で開始欄に値があれば
 // それ、(3) どちらも無ければ現在時刻。
