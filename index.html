@@ -1430,7 +1430,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.251";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.252";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
@@ -1955,6 +1955,7 @@ function splitToDocs(d){
     tasks: d.tasks || [],
     notes: d.notes || [],
     remarks: d.remarks || [],
+    weekdayTpl: d.weekdayTpl || {},
   };
   const months = {};
   (d.occurrences || []).forEach(o=>{
@@ -1980,6 +1981,7 @@ function rebuildFromDocs(core, monthDocs){
     tasks: core.tasks || [],
     notes: core.notes || [],
     remarks: core.remarks || [],
+    weekdayTpl: core.weekdayTpl || {},
     occurrences: [],
     dayMeta: {},
   };
@@ -1999,6 +2001,7 @@ const fingerprint = d => JSON.stringify({
   n: [...(d.notes || [])].sort(byId),
   r: [...(d.remarks || [])].sort(byId),
   s: d.settings || {},
+  w: d.weekdayTpl || {},
   o: [...(d.occurrences || [])].sort(byId),
   m: Object.fromEntries(Object.entries(d.dayMeta || {}).sort((a,b)=> a[0] < b[0] ? -1 : 1)),
 });
@@ -2033,6 +2036,11 @@ const mergeDb = (local, cloud) => ({
   remarks: mergeById(local.remarks, cloud.remarks),
   occurrences: mergeById(local.occurrences, cloud.occurrences),
   dayMeta: { ...(local.dayMeta || {}), ...(cloud.dayMeta || {}) },
+  // v3.252: 曜日ごとの既定テンプレ（v3.244〜）がここに無く、マージ・クラウド
+  // 採用のたびに丸ごと消えていた不具合を修正。dayMetaと同じ「単純なキー→値の
+  // マップ」なので、同じ考え方（相手側を優先しつつ、どちらかにしか無いキーは
+  // 両方残す）でマージする。
+  weekdayTpl: { ...(local.weekdayTpl || {}), ...(cloud.weekdayTpl || {}) },
 });
 function safeRender(){ try{ render(); }catch(e){ console.error("render failed", e); } }
 function scrollToNow(){
