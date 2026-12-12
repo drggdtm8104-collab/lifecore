@@ -229,6 +229,10 @@ T.db.occurrences = T.db.occurrences.filter(o=>o.id!=="pend1");
 T.db.occurrences.push({ id:"done1", taskId:"skillA", date:TODAY, status:"done" });
 result = T.planHitodanraku(TODAY, T.timeKey("19:00"));
 ok("a skill task already done today (nothing pending) is still eligible for re-suggestion", result.plan.some(p=>p.task.id==="skillA"));
+// v3.254: 過去の傾向データが4日未満（ここではdb.occurrencesが今日の分だけ）のときは
+// capacityCnt=null→capApplied:false——プレビューが「いつもこなせている量を目安に」と
+// 言い切らないための診断情報。
+ok("傾向データが4日未満のときはcapApplied:falseになる", result.capApplied === false);
 
 // tasks that don't fit anywhere are skipped, not force-placed
 T.db.occurrences = [];
@@ -268,6 +272,7 @@ T.db.tasks = [
 T.db.occurrences = [1,2,3,4].map(i => ({ id:"filler"+i, taskId:"fillerTask", date: T.addDays(TODAY,-i), status:"done" }));
 result = T.planHitodanraku(TODAY, T.timeKey("19:00"));
 ok("capacityCnt=1の傾向データがあるとき、空きがあっても1件しか提案されない", result.plan.length === 1);
+ok("capacityCntがある（4日分以上の傾向データ）ときはcapApplied:trueになる", result.capApplied === true);
 
 // --- 強度選択（多め/普段どおり/少なめ）でキャップの倍率が変わる ---
 // capacityCnt=3になるよう、4日分×1日3件のfillerを作る。候補は5件（全部余裕を持って入る数）。
@@ -303,6 +308,41 @@ T.db.occurrences = [1,2,3,4].map(i => ({
 result = T.planHitodanraku(TODAY, T.timeKey("19:00"));
 const biasedPlan = result.plan.find(p=>p.task.id==="skillX");
 ok("estBiasの傾向（実際/予定=1.5倍）がestMinに反映され、配置される所要時間が補正される", !!biasedPlan && biasedPlan.min === 30);
+
+// ============================================================
+// v3.254: 提案0件の理由を言い分けるための診断フィールド
+// （candCount / capReached）。プレビュー画面(sheetHitodanrakuPreview)が
+// 「対象タスクが無い」「すでにこなせる量に達した」「空き時間が短すぎる」を
+// 一律の文言で済ませ、当てはまらない理由まで見せていた問題の修正。
+// ============================================================
+
+// --- 対象タスクが1件も無い -> candCount:0 ---
+T.db.tasks = [];
+T.db.occurrences = [];
+result = T.planHitodanraku(TODAY, T.timeKey("19:00"));
+ok("スキル系タスクが1件も無いときcandCount:0・plan:[]になる", result.candCount === 0 && result.plan.length === 0);
+
+// --- 候補はあるが、今日すでにこなせる量に達していて追加されない -> capReached:true ---
+// cap1〜3（4日分のfillerでcapacityCnt=1）に加え、「今日すでに1件done」を作ることで
+// cap = max(0, 1*1.0 - doneToday(1)) = 0 にする。
+T.db.tasks = [
+  { id:"cap1", name:"容量候補1", kind:"repeat", rtype:"skill", freq:{type:"daily"}, estMin:10, createdAt:"1" },
+  { id:"cap2", name:"容量候補2", kind:"repeat", rtype:"skill", freq:{type:"daily"}, estMin:10, createdAt:"2" },
+];
+T.db.occurrences = [1,2,3,4].map(i => ({ id:"filler"+i, taskId:"fillerTask", date: T.addDays(TODAY,-i), status:"done" }));
+T.db.occurrences.push({ id:"doneToday1", taskId:"somethingElse", date: TODAY, status:"done" });
+result = T.planHitodanraku(TODAY, T.timeKey("19:00"));
+ok("今日のこなせる量に既に達しているときcapReached:true・plan:[]になる（candCountは0ではない）", result.capReached === true && result.plan.length === 0 && result.candCount > 0);
+
+// --- 候補・容量ともにあるが、空きギャップが候補の目安時間より短い -> gap不足で0件 ---
+// candCount>0・capReached:false（傾向データ不足でcap=Infinity）なのにplanが空、
+// という「gapが足りない」ケースをcandCount/capReachedの組み合わせで判別できることを確認。
+T.db.tasks = [
+  { id:"tooLong", name:"長すぎるタスク", kind:"repeat", rtype:"skill", freq:{type:"daily"}, estMin:1000, createdAt:"1" },
+];
+T.db.occurrences = [];
+result = T.planHitodanraku(TODAY, T.timeKey("19:00"));   // 19:00〜25:00=360分 < 1000分
+ok("空きギャップが候補の目安時間より短いとき、candCount>0・capReached:falseのままplan:[]になる", result.candCount > 0 && result.capReached === false && result.plan.length === 0);
 
 console.log(fail === 0 ? "\nALL PASS" : `\n${fail} FAILURES`);
 process.exit(fail ? 1 : 0);

@@ -138,6 +138,34 @@ elStore.hdTime.value = "24:59";   // barely any time left before 25:00 bedtime, 
 dispatchClick("hd-generate");
 ok("hd-generate shows a no-time/no-candidates message when nothing fits, with no confirm button", !sheetEl.innerHTML.includes('data-act="hd-confirm"'));
 
+// -------- v3.254: 候補・空きともにあるが、ギャップが候補の目安時間より短い場合、
+// 「対象タスクが無い」でも「すでに達した」でもなく、ギャップ不足だと正しく言い分けられる --------
+T.db.dayMeta = {};
+T.db.tasks = [
+  { id:"tooLong", name:"長すぎるタスク", kind:"repeat", rtype:"skill", freq:{type:"daily"}, estMin:1000, createdAt:"1" },
+];
+T.db.occurrences = [];
+elStore.hdTime.value = "20:00";
+dispatchClick("hd-generate");
+ok("ギャップ不足のときは「空き時間の長さが…足りません」と表示し、対象タスク無し等の文言は出ない",
+  sheetEl.innerHTML.includes("空き時間の長さが") && !sheetEl.innerHTML.includes("対象タスクが無い") && !sheetEl.innerHTML.includes("すでに今日のこなせる量"));
+
+// -------- v3.254: 傾向データ不足（capApplied:false）のときは「いつもこなせている量」の
+// 文言をプレビューの説明文に出さない --------
+T.db.dayMeta = {};
+T.db.tasks = [
+  { id:"skillB", name:"スキルB", kind:"repeat", rtype:"skill", freq:{type:"daily"}, estMin:20, createdAt:"1" },
+];
+T.db.occurrences = [];
+elStore.hdTime.value = "20:00";
+dispatchClick("hd-generate");
+ok("傾向データ不足のときはプレビューの説明文に「いつもこなせている量」が出ない", !sheetEl.innerHTML.includes("いつもこなせている量"));
+
+// 以降のテストが前提にしているskillAタスクを復元しておく
+T.db.tasks = [
+  { id:"skillA", name:"スキルA", kind:"repeat", rtype:"skill", freq:{type:"daily"}, estMin:20, createdAt:"1" },
+];
+
 // -------- hd-confirm でチェック済みの行だけ occurrence が作られる --------
 T.db.occurrences = [];
 hdCandRows = [

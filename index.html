@@ -1430,7 +1430,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.253";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.254";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
@@ -4594,7 +4594,9 @@ function planHitodanraku(date, fromKey, intensity){
     plan.push({ task, start: keyToTime(gap.start), min });
     gap.start += min;
   });
-  return { gaps, plan };
+  // v3.254: 提案0件のときの理由をプレビュー側で言い分けられるようにする診断情報。
+  // capApplied: 「いつもこなせている量」の上限が実際に効いたか（データ不足でnullの間はfalse）。
+  return { gaps, plan, candCount: candidates.length, capReached: cap<=0, capApplied: capacityCnt!=null };
 }
 
 function sheetHitodanraku(){
@@ -4618,7 +4620,7 @@ function sheetHitodanraku(){
 }
 
 function sheetHitodanrakuPreview(fromTime, intensity){
-  const { gaps, plan } = planHitodanraku(state.date, timeKey(fromTime), intensity);
+  const { gaps, plan, candCount, capReached, capApplied } = planHitodanraku(state.date, timeKey(fromTime), intensity);
   if(!gaps.length || !gaps.some(g=>g.end>g.start)){
     openSheet(`<h2>ひと段落</h2>
       <p class="sheet-sub">${esc(fromTime)}〜25:00の間に空き時間がありませんでした。</p>
@@ -4626,13 +4628,21 @@ function sheetHitodanrakuPreview(fromTime, intensity){
     return;
   }
   if(!plan.length){
+    // v3.254: 「対象タスクが無い／今日ぶんが残っていない」「すでに今日のこなせる量に
+    // 達している」「空き時間の長さが足りない」の3つを一律の文言で済ませていたため、
+    // 実際には当てはまらない理由まで列挙されて見えるのを、原因ごとに言い分ける。
+    const reason = candCount===0 ? "対象タスクが無い、または今日ぶんが残っていません"
+      : capReached ? "すでに今日のこなせる量に達しています"
+      : "空き時間の長さが、残っているタスクの目安時間に足りませんでした";
     openSheet(`<h2>ひと段落</h2>
-      <p class="sheet-sub">提案できるスキル系タスクがありませんでした（対象タスクが無い、今日ぶんが残っていない、またはすでに今日のこなせる量に達しています）。</p>
+      <p class="sheet-sub">提案できるスキル系タスクがありませんでした（${esc(reason)}）。</p>
       <div class="sheet-actions"><button class="btn primary" data-act="close-sheet">閉じる</button></div>`);
     return;
   }
+  // v3.254: capApplied===false（傾向データ不足でcapacityCntがまだ無い）のときは
+  // 「いつもこなせている量を目安に」が実際には効いていないので、その時だけ言う。
   openSheet(`<h2>ひと段落 — 提案</h2>
-    <p class="sheet-sub">${esc(fromTime)}〜25:00の空き時間に、注力中・後回し度の高い順で、いつもこなせている量を目安に詰めました。チェックを外せば除外できます。</p>
+    <p class="sheet-sub">${esc(fromTime)}〜25:00の空き時間に、注力中・後回し度の高い順に詰めました${capApplied ? "（いつもこなせている量が目安の上限）" : ""}。チェックを外せば除外できます。</p>
     <div class="tasklist" id="hdList">
       ${plan.map(p => `
         <label class="cand hd-cand" data-taskid="${p.task.id}" data-start="${p.start}" data-min="${p.min}">
