@@ -104,6 +104,9 @@ const APP = elStore.app;
 // 「ページの先頭へ」(.fab-top)を、＋(.fab)・ちょこっとメモ(.fab-note)と
 // 同じ段へ下ろして横一列に並べる。APPに.fab-row-flatクラスを付け外しする
 // だけで、CSS側で位置を切り替える。他タブでは従来の縦積みのまま。
+// v3.256: 「上ボタンが一番右」との指摘で、横一列の中の並び順を変更。
+// 右から ページの先頭へ(14px) → ＋(72px) → ちょこっとメモ(130px)。
+// ＋のメニュー(.fab-menu)も＋と同じrightへ追従させている。
 // ============================================================
 
 T.state.tab = "today";
@@ -130,14 +133,20 @@ T.state.tab = "today";
 T.render();
 ok("スケジュールタブに戻ると再び.fab-row-flatが付く", APP.classList.contains("fab-row-flat"));
 
-// -------- CSSの並び（右から＋・ページ先頭へ・ちょこっとメモの順）を検証 --------
+// -------- CSSの並び（v3.256: 右からページ先頭へ・＋・ちょこっとメモの順）を検証 --------
 const cssSrc = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
 const flatTopRule = cssSrc.match(/\.app\.fab-row-flat \.fab-top\{([^}]*)\}/);
+const flatFabRule = cssSrc.match(/\.app\.fab-row-flat \.fab\{([^}]*)\}/);
+const flatMenuRule = cssSrc.match(/\.app\.fab-row-flat \.fab-menu\{([^}]*)\}/);
 const flatNoteRule = cssSrc.match(/\.app\.fab-row-flat \.fab-note\{([^}]*)\}/);
 ok(".fab-row-flat時、.fab-topは＋と同じ段（bottom:64px系）に下りる",
   !!flatTopRule && /bottom:calc\(64px/.test(flatTopRule[1]));
-ok(".fab-row-flat時、.fab-topは＋(right:14px)の隣（right:72px）に来る",
-  !!flatTopRule && /right:72px/.test(flatTopRule[1]));
+ok(".fab-row-flat時、.fab-topが一番右（right:14px）に来る",
+  !!flatTopRule && /right:14px/.test(flatTopRule[1]));
+ok(".fab-row-flat時、＋はその隣（right:72px）にずれる",
+  !!flatFabRule && /right:72px/.test(flatFabRule[1]));
+ok(".fab-row-flat時、＋のメニューも一緒にright:72pxへずれる（＋の真上から外れないように）",
+  !!flatMenuRule && /right:72px/.test(flatMenuRule[1]));
 ok(".fab-row-flat時、.fab-noteはさらに左（right:130px）へずれる",
   !!flatNoteRule && /right:130px/.test(flatNoteRule[1]));
 

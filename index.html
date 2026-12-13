@@ -553,19 +553,28 @@
   /* v3.255: スケジュールタブ限定のお試し。「色々な場所に散らばっているより、
      押しやすい場所にまとまっている方がいい」との指摘で、＋ボタンの真上に
      縦に離れていた「ページの先頭へ」を、＋・ちょこっとメモと同じ段（横一列）
-     に下ろす。＋は右端に残し、その左隣（従来ちょこっとメモがあった位置）に
-     ページの先頭へを置き、ちょこっとメモはさらに左へ1枠ずらす——縦の積み上げを
-     横の並びに変えただけで、ボタンの数・機能は変えていない。他タブでは
-     .fab-row-flatクラスが付かないため、従来通りの縦積みレイアウトのまま。
+     に下ろす。横の並びに変えただけで、ボタンの数・機能は変えていない。
+     他タブでは.fab-row-flatクラスが付かないため、従来通りの縦積みレイアウトのまま。
+     v3.256: 「上ボタンが一番右」との指摘で、右端を＋から「ページの先頭へ」に
+     入れ替えた。右から ページの先頭へ(14px) → ＋(72px) → ちょこっとメモ(130px)。
      （このブロックは.fab-note本体のCSSより後ろに置くこと——既存テストが
      /\.fab-note\{([^}]*)\}/のような素朴な正規表現で「最初に出てくる
      .fab-note{...}」を本体の宣言として拾っているため、先に書くと
      このオーバーライドの方を誤って本体だと判定してしまう。） */
   .app.fab-row-flat .fab-top{
-    bottom:calc(64px + env(safe-area-inset-bottom,0));right:72px;
+    bottom:calc(64px + env(safe-area-inset-bottom,0));right:14px;
+  }
+  .app.fab-row-flat .fab{
+    right:72px;
   }
   .app.fab-row-flat .fab-note{
     right:130px;
+  }
+  /* v3.256: fab-menu（＋タップ時に開く操作一覧）は.fabとは別要素で、
+     right:14pxに固定配置されている。.fabをこの段で72pxへ動かした以上、
+     メニューも一緒に動かさないと＋の真上から外れてしまう。 */
+  .app.fab-row-flat .fab-menu{
+    right:72px;
   }
   .fab-menu button{
     background:var(--surface);border:1px solid var(--hairline);
@@ -1447,7 +1456,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.255";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.256";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
