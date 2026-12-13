@@ -550,6 +550,23 @@
   }
   .fab-note svg{width:19px;height:19px}
   .fab-note[hidden]{ display:none; }
+  /* v3.255: スケジュールタブ限定のお試し。「色々な場所に散らばっているより、
+     押しやすい場所にまとまっている方がいい」との指摘で、＋ボタンの真上に
+     縦に離れていた「ページの先頭へ」を、＋・ちょこっとメモと同じ段（横一列）
+     に下ろす。＋は右端に残し、その左隣（従来ちょこっとメモがあった位置）に
+     ページの先頭へを置き、ちょこっとメモはさらに左へ1枠ずらす——縦の積み上げを
+     横の並びに変えただけで、ボタンの数・機能は変えていない。他タブでは
+     .fab-row-flatクラスが付かないため、従来通りの縦積みレイアウトのまま。
+     （このブロックは.fab-note本体のCSSより後ろに置くこと——既存テストが
+     /\.fab-note\{([^}]*)\}/のような素朴な正規表現で「最初に出てくる
+     .fab-note{...}」を本体の宣言として拾っているため、先に書くと
+     このオーバーライドの方を誤って本体だと判定してしまう。） */
+  .app.fab-row-flat .fab-top{
+    bottom:calc(64px + env(safe-area-inset-bottom,0));right:72px;
+  }
+  .app.fab-row-flat .fab-note{
+    right:130px;
+  }
   .fab-menu button{
     background:var(--surface);border:1px solid var(--hairline);
     border-radius:10px;padding:9px 12px;font-size:12.5px;font-weight:500;
@@ -1430,7 +1447,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.254";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.255";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
@@ -2922,6 +2939,7 @@ function clearTemplateForDay(d){
 /* ============================================================
    RENDER
    ============================================================ */
+const APP = document.getElementById("app");
 const H = document.getElementById("header");
 const M = document.getElementById("main");
 const FAB = document.getElementById("fab");
@@ -3003,6 +3021,11 @@ function render(){
     FAB.hidden = !showFab;
     FABTOP.hidden = !showFabTop;
     M.classList.toggle("has-fab", showFabTop);
+    // v3.255: 「色々な場所に散らばっているより、押しやすい場所にまとまっている
+    // 方がいい」との指摘で、スケジュールタブ限定のお試しとして、縦に離れていた
+    // 「ページの先頭へ」を＋・ちょこっとメモと同じ段へ下ろし、横一列に並べる。
+    // APPにクラスを付け外しするだけにして、他タブのFAB配置は従来のまま変えない。
+    APP.classList.toggle("fab-row-flat", state.tab==="today");
     if(state.tab!=="today"){ FABM.hidden = true; }   // the FAB menu is a today-only thing
     // v3.226: 「ちょこっとメモ」もスケジュールタブ限定。タブを離れたら
     // パネルが開いていれば保存して閉じる。
