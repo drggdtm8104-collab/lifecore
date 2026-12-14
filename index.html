@@ -508,9 +508,25 @@
     box-shadow:0 4px 16px rgba(22,32,29,.22);
   }
   .fab svg{width:20px;height:20px}
+  /* v3.257: 「ToDoリストに追加の上に隙間があり、スクロールすると下の
+     タイムテーブルが透けて見える。スクロールで画面が少し揺れる」との指摘。
+     元々はチップ(button)を個別に浮かせているだけ（.fab-menu自体は背景を
+     持たず、チップ同士の間にもgapの隙間があった）だったため、その隙間から
+     下のタイムテーブルのスクロールがそのまま透けて見え、チラつきが
+     「揺れ」に見えていた。パネル自体に地色・角丸・影を持たせて1枚の
+     不透明なカードにまとめ、チップ間のgapも廃止（項目の区切りは中の
+     hairlineに変更）——透ける隙間自体を無くした。
+     幅は固定pxをやめ、widthを指定しない（絶対配置でleftを指定していない
+     要素はshrink-to-fitで一番広い子要素に合わせて決まる）ことで、
+     align-items:stretch（flexの既定値）により全行が自動的に同じ幅に揃う
+     ようにした——文言が増減しても`.fab-menu button`側の固定px幅を
+     都度測り直す必要がない。 */
   .fab-menu{
     position:absolute;right:14px;bottom:calc(120px + env(safe-area-inset-bottom,0));z-index:45;
-    display:flex;flex-direction:column;gap:8px;align-items:flex-end;
+    display:flex;flex-direction:column;
+    background:var(--ground);border-radius:14px;border:1px solid var(--hairline);
+    box-shadow:0 4px 16px rgba(22,32,29,.22);
+    padding:6px;
   }
   /* v3.112: .fab/.fab-menu が自前で display:grid/flex を指定していたため、
      HTMLの hidden 属性（ブラウザ標準では [hidden]{display:none}）がこの
@@ -550,6 +566,22 @@
   }
   .fab-note svg{width:19px;height:19px}
   .fab-note[hidden]{ display:none; }
+  /* v3.257: 「ひと段落を独立したひとつのボタンとして、スケジュールの
+     メモの隣に置く」との指摘で、従来＋メニューの3項目目だった「ひと段落」
+     を単体ボタンに切り出した。他のFABボタンと同じ48×48・primary塗り。
+     ちょこっとメモ(right:130px)のさらに1枠左、同じ58px間隔でright:188px。
+     スケジュールタブでのみ表示（render()で制御、ちょこっとメモと同じ扱い）
+     なので、.fab-noteと同様に横一列かどうかで位置を出し分ける必要はなく、
+     最初からこの位置に固定できる。 */
+  .fab-hd{
+    position:absolute;right:188px;bottom:calc(64px + env(safe-area-inset-bottom,0));z-index:45;
+    width:48px;height:48px;border-radius:15px;
+    background:var(--primary);color:var(--on-primary);
+    display:grid;place-items:center;
+    box-shadow:0 4px 16px rgba(22,32,29,.22);
+  }
+  .fab-hd svg{width:19px;height:19px}
+  .fab-hd[hidden]{ display:none; }
   /* v3.255: スケジュールタブ限定のお試し。「色々な場所に散らばっているより、
      押しやすい場所にまとまっている方がいい」との指摘で、＋ボタンの真上に
      縦に離れていた「ページの先頭へ」を、＋・ちょこっとメモと同じ段（横一列）
@@ -576,24 +608,27 @@
   .app.fab-row-flat .fab-menu{
     right:72px;
   }
+  /* v3.257: パネル自体がカードになった（上のコメント参照）ので、行ごとに
+     個別の背景・枠・影は不要になった——同じカードの中の1行として、
+     均一な余白のテキスト行に単純化。幅は固定pxをやめ、カード（親）の
+     shrink-to-fit幅にstretchで揃う。項目同士の区切りは背景の重なりでは
+     なくhairlineの罫線1本に——これなら行の間にも「透ける隙間」が残らない。 */
   .fab-menu button{
-    background:var(--surface);border:1px solid var(--hairline);
-    border-radius:10px;padding:9px 12px;font-size:12.5px;font-weight:500;
-    box-shadow:var(--shadow);
-    /* v3.204: 項目ごとに文言の長さが違うとボタン幅がバラバラだったため、
-       一番長い「ToDoリストに追加」（実測130.2px、パディング24px＋枠2px
-       込みの値なので文言自体はおよそ104px）+余白で幅を固定し、短い項目は
-       中央寄せにして揃える。v3.222: アイコン追加にあわせて行内レイアウトに
-       変更——アイコン＋文言を左詰めで並べる（中央寄せはアイコンの無い頃の
-       調整なので、アイコンができた今はもう不要）。ただしアイコン(17px)＋
-       gap(8px)の分を幅に足し忘れ、150pxのままにしていたため文言が
-       見切れていた——指摘を受けて104(文言)+17(アイコン)+8(gap)+24(パディング)
-       +2(枠)=155px相当に、同じく数px分の余裕を足した162pxに修正。 */
-    width:162px;display:flex;align-items:center;gap:8px;
+    background:transparent;border:none;border-radius:8px;
+    padding:11px 12px;font-size:13px;font-weight:500;color:var(--ink);
+    display:flex;align-items:center;gap:8px;text-align:left;
     overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   }
+  .fab-menu button + button{ border-top:1px solid var(--hairline); border-radius:0; }
   .fab-menu button svg{width:17px;height:17px;flex:none;color:var(--primary)}
   .fab-menu button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  /* v3.257: 「下の方にも固定画面でキャンセルボタンを」との指摘。従来は
+     ＋の再タップでしか閉じられなかった——カード内の最後の行として常設の
+     キャンセルを置き、他の項目と見分けやすいよう中央寄せ・控えめな色に
+     する。dispatch側は元々あった（だが使われていなかった）"fab-toggle"
+     ケースをそのまま使う——FABM.hidden===falseの間はcloseFab()を呼ぶので、
+     そのまま流用できる。 */
+  .fab-menu-cancel{ justify-content:center;color:var(--muted); }
 
   /* ---------- toast ---------- */
   #toast{
@@ -1388,6 +1423,12 @@
   <button class="fab-note" id="fabNote" hidden aria-label="ちょこっとメモ" data-act="toggle-qnote">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5h9l5 5V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1z"/><path d="M14 4.5V9h5"/><path d="M8.5 13.5h7M8.5 16.5h4.5"/></svg>
   </button>
+  <!-- v3.257: 「ひと段落を独立したひとつのボタンとして、スケジュールの
+       メモの隣に置く」。ちょこっとメモ(#fabNote)限定表示なので、render()で
+       同じ扱いにする。 -->
+  <button class="fab-hd" id="fabHd" hidden aria-label="ひと段落" data-act="open-hitodanraku">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9h12v5.5A4.5 4.5 0 0 1 12.5 19h-3A4.5 4.5 0 0 1 5 14.5V9z"/><path d="M17 10.5h1.5a2 2 0 0 1 0 4H17"/><path d="M9 6c0-1.2 1.4-1.2 1.4-2.4M13 6c0-1.2 1.4-1.2 1.4-2.4"/></svg>
+  </button>
   <div class="fab-menu" id="fabMenu" hidden></div>
   <!-- v3.232: 「ボタンが最前になってない」——.qnote-panelが.app(position:fixed、
        それ自体で新しいスタッキングコンテキストを作る)の外、body直下の
@@ -1456,7 +1497,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.256";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.257";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
@@ -2955,6 +2996,7 @@ const FAB = document.getElementById("fab");
 const FABM = document.getElementById("fabMenu");
 const FABTOP = document.getElementById("fabTop");
 const FABNOTE = document.getElementById("fabNote");
+const FABHD = document.getElementById("fabHd");
 const QNOTE = document.getElementById("qnotePanel");
 const QNOTE_AREA = document.getElementById("qnoteArea");
 /* 「ちょこっとメモ」(v3.226): スケジュールタブから開ける一言メモ。
@@ -3040,6 +3082,9 @@ function render(){
     // パネルが開いていれば保存して閉じる。
     FABNOTE.hidden = state.tab!=="today";
     if(state.tab!=="today" && !QNOTE.hidden) closeQNote();
+    // v3.257: 「ひと段落」の単体ボタンもちょこっとメモと同じくスケジュール
+    // タブ限定。
+    FABHD.hidden = state.tab!=="today";
   }catch(e){ console.error("FAB visibility update failed", e); }
 }
 
@@ -3069,7 +3114,6 @@ const NOTE_EXPAND_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentCo
    ユーザー選定）。 */
 const FAB_TASK_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="13" height="13" rx="3"/><path d="M6.5 14l2.3 2.3L13 11.5"/><path d="M19.5 2v7M16 5.5h7"/></svg>`;
 const FAB_PLAN_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.5" cy="13.5" r="6.5"/><path d="M9.5 10v3.5l2.5 1.5"/><path d="M19.5 2v7M16 5.5h7"/></svg>`;
-const FAB_HD_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9h12v5.5A4.5 4.5 0 0 1 12.5 19h-3A4.5 4.5 0 0 1 5 14.5V9z"/><path d="M17 10.5h1.5a2 2 0 0 1 0 4H17"/><path d="M9 6c0-1.2 1.4-1.2 1.4-2.4M13 6c0-1.2 1.4-1.2 1.4-2.4"/></svg>`;
 
 function renderHeader(){
   if(state.tab==="today"){
@@ -5981,10 +6025,14 @@ function toast(msg){
 
 /* FAB menu */
 function openFab(){
+  // v3.257: 「ひと段落」は独立ボタン(.fab-hd)に切り出したため、この
+  // メニューの項目からは外した。残る2項目の下に、常設のキャンセル行を
+  // 追加した（閉じ方は＋の再タップのみだったのをやめ、ここからも
+  // 閉じられるようにする）。
   FABM.innerHTML = `
     <button data-act="open-today-pick">${FAB_TASK_ICON}<span>ToDoリストに追加</span></button>
     <button data-act="open-marker">${FAB_PLAN_ICON}<span>予定を追加</span></button>
-    <button data-act="open-hitodanraku">${FAB_HD_ICON}<span>ひと段落</span></button>`;
+    <button class="fab-menu-cancel" data-act="fab-toggle"><span>キャンセル</span></button>`;
   FABM.hidden = false;
   FAB.querySelector("svg").style.transform = "rotate(45deg)";
 }
