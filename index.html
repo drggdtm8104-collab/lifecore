@@ -1291,8 +1291,11 @@
        （centerはleft:50%+transformのままなので、中央寄せ自体は変わらない）。 */
     width:calc(100% - 16px);max-width:464px;
     /* v3.231: 「上部1割ほど低くして」——高さを約1割（50vh→45vh、
-       min/max-heightも同じ比率で）縮め、上端が少し下がるようにした。 */
-    height:45vh;min-height:234px;max-height:52vh;
+       min/max-heightも同じ比率で）縮め、上端が少し下がるようにした。
+       v3.259: 「下からスクロールしてくる長さを10%増やす」——45vhを基準に
+       さらに1割増やし、min/max-heightも同じ比率で引き上げた
+       （45vh→49.5vh、234px→257px、52vh→57.2vh）。 */
+    height:49.5vh;min-height:257px;max-height:57.2vh;
     /* v3.229: 「何度言っても枠が消えない。端から端まで今の黄色の部分で
        覆って」との指摘。v3.228まではtextarea側の枠線・背景だけを直して
        いたが、実際に「枠」に見えていたのはパネル自身の地色（--ground）が
@@ -1516,7 +1519,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.258";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.259";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */

@@ -143,7 +143,10 @@ ok("qnote textarea is transparent (panel's own tinted background shows through)"
 ok("qnote-panel background is opaque (uses --surface-2, not transparent)", !!qnoteRule && qnoteRule[1].includes("background:var(--surface-2);") && !qnoteRule[1].includes(",transparent)"));
 // v3.231: "lower the top edge by about 10%" — height trimmed from 50vh to 45vh
 // (and min/max-height by the same ratio).
-ok("qnote-panel height was trimmed by about 10% (50vh -> 45vh)", !!qnoteRule && /height:45vh/.test(qnoteRule[1]));
+// v3.259: "increase the length that rises from the bottom by 10%" — raised
+// back up from 45vh to 49.5vh (and min/max-height by the same ratio).
+ok("qnote-panel height was increased by about 10% (45vh -> 49.5vh)", !!qnoteRule && /height:49\.5vh/.test(qnoteRule[1]));
+ok("qnote-panel min/max-height scaled by the same ratio", !!qnoteRule && qnoteRule[1].includes("min-height:257px") && qnoteRule[1].includes("max-height:57.2vh"));
 // v3.233: "leave a slight gap on both sides" — panel no longer spans edge
 // to edge; it's inset by 8px on each side while staying centered.
 ok("qnote-panel leaves a small side margin (no longer edge-to-edge)", !!qnoteRule && qnoteRule[1].includes("width:calc(100% - 16px)") && qnoteRule[1].includes("max-width:464px"));
