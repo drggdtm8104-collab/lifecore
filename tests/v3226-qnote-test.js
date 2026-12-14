@@ -146,7 +146,12 @@ ok("qnote-panel background is opaque (uses --surface-2, not transparent)", !!qno
 // v3.259: "increase the length that rises from the bottom by 10%" — raised
 // back up from 45vh to 49.5vh (and min/max-height by the same ratio).
 ok("qnote-panel height was increased by about 10% (45vh -> 49.5vh)", !!qnoteRule && /height:49\.5vh/.test(qnoteRule[1]));
-ok("qnote-panel min/max-height scaled by the same ratio", !!qnoteRule && qnoteRule[1].includes("min-height:257px") && qnoteRule[1].includes("max-height:57.2vh"));
+// v3.260: "increase the vertical size further, make it 270px" — the relative
+// height/max-height are unchanged; only the min-height floor (what actually
+// governs on the user's real device) was raised from 257px to the exact
+// requested value.
+ok("qnote-panel min-height raised to the requested 270px", !!qnoteRule && qnoteRule[1].includes("min-height:270px"));
+ok("qnote-panel height/max-height left at their v3.259 relative values", !!qnoteRule && qnoteRule[1].includes("height:49.5vh") && qnoteRule[1].includes("max-height:57.2vh"));
 // v3.233: "leave a slight gap on both sides" — panel no longer spans edge
 // to edge; it's inset by 8px on each side while staying centered.
 ok("qnote-panel leaves a small side margin (no longer edge-to-edge)", !!qnoteRule && qnoteRule[1].includes("width:calc(100% - 16px)") && qnoteRule[1].includes("max-width:464px"));
