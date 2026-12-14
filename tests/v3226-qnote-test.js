@@ -150,7 +150,9 @@ ok("qnote-panel height was increased by about 10% (45vh -> 49.5vh)", !!qnoteRule
 // height/max-height are unchanged; only the min-height floor (what actually
 // governs on the user's real device) was raised from 257px to the exact
 // requested value.
-ok("qnote-panel min-height raised to the requested 270px", !!qnoteRule && qnoteRule[1].includes("min-height:270px"));
+// v3.261: "expand further, 300px" — same approach, min-height raised again
+// from 270px to 300px.
+ok("qnote-panel min-height raised to the requested 300px", !!qnoteRule && qnoteRule[1].includes("min-height:300px"));
 ok("qnote-panel height/max-height left at their v3.259 relative values", !!qnoteRule && qnoteRule[1].includes("height:49.5vh") && qnoteRule[1].includes("max-height:57.2vh"));
 // v3.233: "leave a slight gap on both sides" — panel no longer spans edge
 // to edge; it's inset by 8px on each side while staying centered.
