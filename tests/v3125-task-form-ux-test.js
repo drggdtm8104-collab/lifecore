@@ -147,10 +147,16 @@ T.db.tasks = [{ id:"t1", name:"候補タスク", kind:"single", freq:null, estMi
 T.state.pickView = "single";
 T.sheetTodayPick();
 ok("sheetTodayPick()'s title now matches the FAB button label (ToDoリストに追加)", sheetEl.innerHTML.includes("<h2>ToDoリストに追加</h2>"));
-ok("the whole header block (title+cancel, view toggle, sort tabs) is wrapped in one sticky container", sheetEl.innerHTML.includes('class="sheet-sticky-block"'));
-ok("the title row and cancel button are inside that sticky block", sheetEl.innerHTML.includes('class="sheet-sticky-head"') && sheetEl.innerHTML.includes('data-act="close-sheet"') && sheetEl.innerHTML.includes("キャンセル"));
-ok("the 完了型/継続型 view-toggle tabs are inside the sticky block", sheetEl.innerHTML.includes('data-act="pick-view"'));
-ok("the 並び順 sort tabs are inside the sticky block (shown for the single/完了型 view)", sheetEl.innerHTML.includes('data-act="pick-sort"'));
+// v3.258: 「見出しの上に隙間があり、スクロールすると下の一覧が透けて見える。
+// 揺れる」との指摘で、position:sticky頼みの.sheet-sticky-block/-headから、
+// 見出し・一覧・フッターをflexの3段に分ける.sheet-fixed系の構造に変更した
+// （「ToDoリストに追加」画面限定。他のsticky系シートはそのまま）。
+ok("the whole header block (title+cancel, view toggle, sort tabs) is wrapped in the non-scrolling .sheet-fixed-head (not position:sticky anymore)", sheetEl.innerHTML.includes('class="sheet-fixed"') && sheetEl.innerHTML.includes('class="sheet-fixed-head"'));
+ok("the title row and cancel button are inside that fixed head", sheetEl.innerHTML.includes('class="sheet-fixed-title-row"') && sheetEl.innerHTML.includes('data-act="close-sheet"') && sheetEl.innerHTML.includes("キャンセル"));
+ok("the candidate list is inside the one scrollable region (.sheet-fixed-body)", sheetEl.innerHTML.includes('class="sheet-fixed-body"'));
+ok("a second, fixed キャンセル button also sits in a non-scrolling footer at the bottom", /<div class="sheet-fixed-foot">\s*<button class="btn ghost" data-act="close-sheet">キャンセル<\/button>\s*<\/div>/.test(sheetEl.innerHTML));
+ok("the 完了型/継続型 view-toggle tabs are inside the fixed head", sheetEl.innerHTML.includes('data-act="pick-view"'));
+ok("the 並び順 sort tabs are inside the fixed head (shown for the single/完了型 view)", sheetEl.innerHTML.includes('data-act="pick-sort"'));
 
 console.log(fail === 0 ? "\nALL PASS" : `\n${fail} FAILURES`);
 process.exit(fail ? 1 : 0);

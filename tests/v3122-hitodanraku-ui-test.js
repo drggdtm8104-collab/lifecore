@@ -102,12 +102,14 @@ function dispatchClick(dataAct, extra){
 const sheetEl = elStore.sheet || (elStore.sheet = mkEl("sheet"));
 
 // -------- v3.257: 「ひと段落」はFABメニューから独立した単体ボタン(.fab-hd)
-// に切り出した。メニュー側にはもう出ない（代わりにキャンセル行が増える）。
+// に切り出した。メニュー側にはもう出ず、残る2項目だけになる（メニュー自体の
+// 見た目はv3.258で元の個別チップに戻した——"隙間/揺れ"の指摘は実際には
+// 別のシートの話だったため、別のテストで検証する）。
 T.state.tab = "today";
 sandbox.openFab();
 const fabHtml = elStore.fabMenu ? elStore.fabMenu.innerHTML : "";
 ok("FAB menu no longer includes 'ひと段落' (moved to its own button)", !fabHtml.includes("ひと段落"));
-ok("FAB menu still includes the two remaining items plus a cancel row", fabHtml.includes("ToDoリストに追加") && fabHtml.includes("予定を追加") && fabHtml.includes("キャンセル") && fabHtml.includes('data-act="fab-toggle"'));
+ok("FAB menu still includes the two remaining items", fabHtml.includes("ToDoリストに追加") && fabHtml.includes("予定を追加"));
 const indexHtml = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
 ok("the standalone #fabHd button is wired to open-hitodanraku directly", /<button class="fab-hd" id="fabHd"[^>]*data-act="open-hitodanraku"/.test(indexHtml));
 

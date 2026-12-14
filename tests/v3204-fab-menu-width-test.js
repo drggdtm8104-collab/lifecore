@@ -12,44 +12,45 @@ function ok(name, cond){
 // 一番長い「ToDoリストに追加」の実測幅(130.2px)+余白で幅を固定し、
 // 全ボタンの横幅を揃えた。
 // v3.222: 各ボタンにアイコンが付いたため、中央寄せの単一テキストから
-// アイコン＋文言を左詰めで並べるflexレイアウトに変更。
-// v3.257: 「上に隙間があり下のタイムテーブルが透けて見える」「スクロールで
-// 揺れる」との指摘で、個別の浮いたチップをやめ、.fab-menu自体を1枚の
-// 不透明なカードにした。幅を揃える手段も、固定px（文言が変わるたび
-// 測り直しが要る）から、「widthを指定しない絶対配置要素はshrink-to-fitで
-// 一番広い子要素に合わせる」性質＋align-items:stretch（flexの既定値）に
-// 変更——文言が増減しても自動的に揃う。「ひと段落」は独立ボタンに
-// 切り出され、代わりに常設のキャンセル行が増えた。
-const menuRule = html.match(/\.fab-menu\{([^}]*)\}/);
-ok(".fab-menu rule exists", !!menuRule);
-const menuBody = menuRule ? menuRule[1] : "";
-ok(".fab-menu is now one opaque card (background+radius+shadow), not transparent floating chips", /background:/.test(menuBody) && /border-radius:/.test(menuBody) && /box-shadow:/.test(menuBody));
-ok(".fab-menu no longer sets a per-item gap (gaps were how the timetable showed through)", !/\bgap:/.test(menuBody));
-ok(".fab-menu does not set its own width (relies on shrink-to-fit + stretch to size to its widest row)", !/\bwidth:/.test(menuBody));
-
+// アイコン＋文言を左詰めで並べるflexレイアウトに変更——幅はアイコン分
+// 広げた150pxに。横幅を揃える目的自体は変わらないので、幅固定と
+// 省略(ellipsis)のテストはそのまま、中央寄せのテストだけflexレイアウトの
+// 確認に置き換える。
+// v3.257: 「ToDoリストに追加の上に隙間がある、スクロールで画面が揺れる」
+// という指摘を、この＋メニュー自体の不具合と誤認し、個別チップを1枚の
+// 不透明カードに作り替えていた。v3.258で、実際の対象は「ToDoリストに
+// 追加」を開いた先のシート（sheetTodayPick、別のテストで検証）だったと
+// 判明したため、この＋メニュー自体の見た目はv3.204〜v3.256時点の、個別の
+// 固定幅チップに戻した。「ひと段落」を独立ボタン(.fab-hd)に切り出した点
+// （項目が2つになったこと）はこの誤認とは無関係の、正しく指示された
+// 変更なのでそのまま。
 const rule = html.match(/\.fab-menu button\{([^}]*)\}/);
 ok(".fab-menu button rule exists", !!rule);
 const body = rule ? rule[1] : "";
 
-ok(".fab-menu button no longer hardcodes its own fixed width (sizing now comes from the card)", !/\bwidth:/.test(body));
+ok(".fab-menu button has a fixed width (not sized to its own text)", /width:\s*1\d\dpx/.test(body));
 ok(".fab-menu button lays out icon + label in a row (flex)", /display:\s*flex/.test(body) && /align-items:\s*center/.test(body));
 ok(".fab-menu button truncates safely if a future label is longer (ellipsis)", /text-overflow:ellipsis/.test(body) && /white-space:nowrap/.test(body) && /overflow:hidden/.test(body));
-ok("rows are separated by a hairline divider, not a gap (no transparent slit between them)", /\.fab-menu button \+ button\{[^}]*border-top:1px solid var\(--hairline\)/.test(html));
 
-// v3.257: now only 2 action items + a cancel row (ひと段落 moved to its own button)
+// v3.257: now only 2 items remain (ひと段落 moved to its own button); the
+// menu itself is back to individual floating chips (no card background, no
+// cancel row added here — that request was really about a different sheet).
 ok("openFab() renders the two remaining menu items, not 'ひと段落' (moved out)", (() => {
   const m = html.match(/function openFab\(\)\{([\s\S]*?)\n\}/);
   if(!m) return false;
   const src = m[1];
   return /ToDoリストに追加/.test(src) && /予定を追加/.test(src) && !/<span>ひと段落<\/span>/.test(src);
 })());
-ok("openFab() adds a cancel row wired to close the menu", (() => {
+ok(".fab-menu is back to individual floating chips (no card background), since the real gap/shake report was about a different screen", (() => {
+  const menuRule = html.match(/\.fab-menu\{([^}]*)\}/);
+  if(!menuRule) return false;
+  return !/background:/.test(menuRule[1]) && /gap:8px/.test(menuRule[1]);
+})());
+ok("openFab() no longer adds a 'fab-menu-cancel' row (that fix belongs to sheetTodayPick, not here)", (() => {
   const m = html.match(/function openFab\(\)\{([\s\S]*?)\n\}/);
   if(!m) return false;
-  const src = m[1];
-  return /fab-menu-cancel/.test(src) && /キャンセル/.test(src) && /data-act="fab-toggle"/.test(src);
+  return !/fab-menu-cancel/.test(m[1]);
 })());
-ok("the previously-dead 'fab-toggle' dispatch case now has a live caller", /case "fab-toggle": FABM\.hidden \? openFab\(\) : closeFab\(\); break;/.test(html));
 
 // v3.222/v3.257: the two remaining items still each have their own distinct icon
 ok("openFab() wires each remaining item to its own icon constant", (() => {

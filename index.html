@@ -508,25 +508,17 @@
     box-shadow:0 4px 16px rgba(22,32,29,.22);
   }
   .fab svg{width:20px;height:20px}
-  /* v3.257: 「ToDoリストに追加の上に隙間があり、スクロールすると下の
-     タイムテーブルが透けて見える。スクロールで画面が少し揺れる」との指摘。
-     元々はチップ(button)を個別に浮かせているだけ（.fab-menu自体は背景を
-     持たず、チップ同士の間にもgapの隙間があった）だったため、その隙間から
-     下のタイムテーブルのスクロールがそのまま透けて見え、チラつきが
-     「揺れ」に見えていた。パネル自体に地色・角丸・影を持たせて1枚の
-     不透明なカードにまとめ、チップ間のgapも廃止（項目の区切りは中の
-     hairlineに変更）——透ける隙間自体を無くした。
-     幅は固定pxをやめ、widthを指定しない（絶対配置でleftを指定していない
-     要素はshrink-to-fitで一番広い子要素に合わせて決まる）ことで、
-     align-items:stretch（flexの既定値）により全行が自動的に同じ幅に揃う
-     ようにした——文言が増減しても`.fab-menu button`側の固定px幅を
-     都度測り直す必要がない。 */
+  /* v3.258: v3.257では「ToDoリストに追加の上に隙間がある、スクロールで
+     画面が揺れる」との指摘をこの＋メニュー自体の不具合と誤認し、ここを
+     1枚のカードに作り替えていた——実際の対象は「ToDoリストに追加」を
+     タップした先に開くシート（sheetTodayPick）の方だったと判明したため
+     （指摘「FABを開いた時の話じゃない。ToDoリストに追加を開いた時の話」）、
+     この＋メニュー自体の見た目はv3.256時点の姿に戻す。「ひと段落」を
+     独立ボタン(.fab-hd)に切り出した点（openFab()の項目数が2つになった
+     こと）はこの誤認とは別の、正しく指示された変更なのでそのまま維持。 */
   .fab-menu{
     position:absolute;right:14px;bottom:calc(120px + env(safe-area-inset-bottom,0));z-index:45;
-    display:flex;flex-direction:column;
-    background:var(--ground);border-radius:14px;border:1px solid var(--hairline);
-    box-shadow:0 4px 16px rgba(22,32,29,.22);
-    padding:6px;
+    display:flex;flex-direction:column;gap:8px;align-items:flex-end;
   }
   /* v3.112: .fab/.fab-menu が自前で display:grid/flex を指定していたため、
      HTMLの hidden 属性（ブラウザ標準では [hidden]{display:none}）がこの
@@ -608,27 +600,24 @@
   .app.fab-row-flat .fab-menu{
     right:72px;
   }
-  /* v3.257: パネル自体がカードになった（上のコメント参照）ので、行ごとに
-     個別の背景・枠・影は不要になった——同じカードの中の1行として、
-     均一な余白のテキスト行に単純化。幅は固定pxをやめ、カード（親）の
-     shrink-to-fit幅にstretchで揃う。項目同士の区切りは背景の重なりでは
-     なくhairlineの罫線1本に——これなら行の間にも「透ける隙間」が残らない。 */
   .fab-menu button{
-    background:transparent;border:none;border-radius:8px;
-    padding:11px 12px;font-size:13px;font-weight:500;color:var(--ink);
-    display:flex;align-items:center;gap:8px;text-align:left;
+    background:var(--surface);border:1px solid var(--hairline);
+    border-radius:10px;padding:9px 12px;font-size:12.5px;font-weight:500;
+    box-shadow:var(--shadow);
+    /* v3.204: 項目ごとに文言の長さが違うとボタン幅がバラバラだったため、
+       一番長い「ToDoリストに追加」（実測130.2px、パディング24px＋枠2px
+       込みの値なので文言自体はおよそ104px）+余白で幅を固定し、短い項目は
+       中央寄せにして揃える。v3.222: アイコン追加にあわせて行内レイアウトに
+       変更——アイコン＋文言を左詰めで並べる（中央寄せはアイコンの無い頃の
+       調整なので、アイコンができた今はもう不要）。ただしアイコン(17px)＋
+       gap(8px)の分を幅に足し忘れ、150pxのままにしていたため文言が
+       見切れていた——指摘を受けて104(文言)+17(アイコン)+8(gap)+24(パディング)
+       +2(枠)=155px相当に、同じく数px分の余裕を足した162pxに修正。 */
+    width:162px;display:flex;align-items:center;gap:8px;
     overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   }
-  .fab-menu button + button{ border-top:1px solid var(--hairline); border-radius:0; }
   .fab-menu button svg{width:17px;height:17px;flex:none;color:var(--primary)}
   .fab-menu button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  /* v3.257: 「下の方にも固定画面でキャンセルボタンを」との指摘。従来は
-     ＋の再タップでしか閉じられなかった——カード内の最後の行として常設の
-     キャンセルを置き、他の項目と見分けやすいよう中央寄せ・控えめな色に
-     する。dispatch側は元々あった（だが使われていなかった）"fab-toggle"
-     ケースをそのまま使う——FABM.hidden===falseの間はcloseFab()を呼ぶので、
-     そのまま流用できる。 */
-  .fab-menu-cancel{ justify-content:center;color:var(--muted); }
 
   /* ---------- toast ---------- */
   #toast{
@@ -1391,6 +1380,36 @@
   .sheet-sticky-block .sheet-sticky-head{
     position:static;margin:0 0 8px;padding:0;border-bottom:none;background:none;
   }
+  /* v3.258: 「ToDoリストに追加」限定の指摘。「見出しの上側に隙間があり、
+     スクロールすると下の一覧が透けて見える。スクロールで画面が少し揺れる」
+     というのは、position:stickyでスクロール中のコンテナ内に見出しを
+     "貼り付けている"方式特有の、モバイルWebKitでの既知の描画ゆらぎ
+     （一瞬ズレて背景が透ける）が実体——sticky任せをやめ、見出し・一覧・
+     フッターをflexの3段（見出しとフッターはflex:none＝動かない、
+     一覧(.sheet-fixed-body)だけが自分のoverflow-y:autoでスクロールする）
+     に分け、構造的にこの手の「貼り付け位置がズレて透ける」余地を無くした。
+     「下の方にも固定画面でキャンセルボタンを」との指摘で、フッターにも
+     常設のキャンセルを追加した（見出し行右上の分はそのまま残し、両方に
+     置く）。他のシート（タスクを配置・タスクを登録など）は従来通り
+     .sheet-sticky-blockのままで、ここでは変えていない——「ToDoリストに
+     追加」画面限定の対応。 */
+  .sheet:has(> .sheet-fixed){
+    display:flex;flex-direction:column;overflow:hidden;
+  }
+  .sheet-fixed{
+    display:flex;flex-direction:column;flex:1;min-height:0;
+  }
+  .sheet-fixed-head{ flex:none; }
+  .sheet-fixed-title-row{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 8px;
+  }
+  .sheet-fixed-title-row h2{margin:0}
+  .sheet-fixed-body{ flex:1;min-height:0;overflow-y:auto; }
+  .sheet-fixed-foot{
+    flex:none;display:flex;gap:9px;margin-top:14px;padding-top:12px;
+    border-top:1px solid var(--hairline);
+  }
+  .sheet-fixed-foot .btn{ flex:1;min-height:44px;padding:11px;font-size:13.5px; }
   .sheet-actions{display:flex;gap:9px;margin-top:18px}
   .sheet-actions .btn{flex:1;min-height:44px;padding:11px;font-size:13.5px}
   .cand{
@@ -1497,7 +1516,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.257";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.258";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
@@ -4553,21 +4572,24 @@ function sheetTodayPick(){
     }).join("");
   }
 
-  openSheet(`<div class="sheet-sticky-block">
-      <div class="sheet-sticky-head">
-        <h2>ToDoリストに追加</h2>
-        <div class="sheet-sticky-actions">
+  openSheet(`<div class="sheet-fixed">
+      <div class="sheet-fixed-head">
+        <div class="sheet-fixed-title-row">
+          <h2>ToDoリストに追加</h2>
           <button class="btn tiny ghost" data-act="close-sheet">キャンセル</button>
         </div>
+        <p class="sheet-sub">選ぶと、開始時刻を決めるか、時間未定のまま追加するか選べます。</p>
+        <div class="seg" style="margin:0 0 6px">
+          <button class="${view==="single"?"on":""}" data-act="pick-view" data-v="single">完了型</button>
+          <button class="${view==="repeat"?"on":""}" data-act="pick-view" data-v="repeat">継続型</button>
+        </div>
+        ${sortUI}
       </div>
-      <p class="sheet-sub">選ぶと、開始時刻を決めるか、時間未定のまま追加するか選べます。</p>
-      <div class="seg" style="margin:0 0 6px">
-        <button class="${view==="single"?"on":""}" data-act="pick-view" data-v="single">完了型</button>
-        <button class="${view==="repeat"?"on":""}" data-act="pick-view" data-v="repeat">継続型</button>
+      <div class="sheet-fixed-body">${body}</div>
+      <div class="sheet-fixed-foot">
+        <button class="btn ghost" data-act="close-sheet">キャンセル</button>
       </div>
-      ${sortUI}
-    </div>
-    <div>${body}</div>`);
+    </div>`);
 }
 
 /* -- after picking a candidate: set a time now, or add it untimed --
@@ -6026,13 +6048,10 @@ function toast(msg){
 /* FAB menu */
 function openFab(){
   // v3.257: 「ひと段落」は独立ボタン(.fab-hd)に切り出したため、この
-  // メニューの項目からは外した。残る2項目の下に、常設のキャンセル行を
-  // 追加した（閉じ方は＋の再タップのみだったのをやめ、ここからも
-  // 閉じられるようにする）。
+  // メニューの項目からは外した（残りは元々の2項目のまま）。
   FABM.innerHTML = `
     <button data-act="open-today-pick">${FAB_TASK_ICON}<span>ToDoリストに追加</span></button>
-    <button data-act="open-marker">${FAB_PLAN_ICON}<span>予定を追加</span></button>
-    <button class="fab-menu-cancel" data-act="fab-toggle"><span>キャンセル</span></button>`;
+    <button data-act="open-marker">${FAB_PLAN_ICON}<span>予定を追加</span></button>`;
   FABM.hidden = false;
   FAB.querySelector("svg").style.transform = "rotate(45deg)";
 }
