@@ -1300,8 +1300,10 @@
        max-height)はそのままに、床となるmin-heightだけ257px→270pxへ
        指定された値に引き上げた。
        v3.261: 「さらに拡張300px」——同じ方針でmin-heightだけさらに
-       270px→300pxへ引き上げた。 */
-    height:49.5vh;min-height:300px;max-height:57.2vh;
+       270px→300pxへ引き上げた。
+       v3.262: 「350pxに変更」——同じ方針でmin-heightだけさらに
+       300px→350pxへ引き上げた。 */
+    height:49.5vh;min-height:350px;max-height:57.2vh;
     /* v3.229: 「何度言っても枠が消えない。端から端まで今の黄色の部分で
        覆って」との指摘。v3.228まではtextarea側の枠線・背景だけを直して
        いたが、実際に「枠」に見えていたのはパネル自身の地色（--ground）が
@@ -1525,7 +1527,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.261";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.262";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
