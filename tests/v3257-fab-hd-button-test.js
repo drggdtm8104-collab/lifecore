@@ -119,11 +119,13 @@ T.state.tab = "today";
 T.render();
 ok("スケジュールタブに戻ると再び#fabHdが表示される", FABHD.hidden === false);
 
-// -------- CSS: ちょこっとメモ(right:130px)のさらに1枠左、同じ58px間隔 --------
+// -------- CSS: ちょこっとメモ(right:72px)のさらに1枠左、同じ58px間隔 --------
+// v3.263: 「一番上に行くボタンは一番左側に移動して」で.fab-topが一番左の
+// right:188pxへ動き、それまでその位置だったひと段落は1枠右のright:130pxに詰めた。
 const cssSrc = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
 const fabHdRule = cssSrc.match(/\.fab-hd\{([^}]*)\}/);
 ok(".fab-hd CSS rule exists", !!fabHdRule);
-ok(".fab-hd sits one slot left of ちょこっとメモ (right:188px = 130px + 58px pitch)", !!fabHdRule && /right:188px/.test(fabHdRule[1]));
+ok(".fab-hd sits one slot left of ちょこっとメモ (right:130px = 72px + 58px pitch)", !!fabHdRule && /right:130px/.test(fabHdRule[1]));
 ok(".fab-hd sits on the same row as the other FAB buttons (bottom:64px系)", !!fabHdRule && /bottom:calc\(64px/.test(fabHdRule[1]));
 ok(".fab-hd shares the same stacking layer as the rest of the FAB family (z-index:45)", !!fabHdRule && /z-index:45/.test(fabHdRule[1]));
 ok(".fab-hd is filled like .fab/.fab-note (primary background, on-primary icon)", !!fabHdRule && /background:var\(--primary\);color:var\(--on-primary\)/.test(fabHdRule[1]));

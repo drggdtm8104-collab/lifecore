@@ -107,6 +107,8 @@ const APP = elStore.app;
 // v3.256: 「上ボタンが一番右」との指摘で、横一列の中の並び順を変更。
 // 右から ページの先頭へ(14px) → ＋(72px) → ちょこっとメモ(130px)。
 // ＋のメニュー(.fab-menu)も＋と同じrightへ追従させている。
+// v3.263: 「一番上に行くボタンは一番左側に移動して」との指摘で再度並び替え。
+// 右から ＋(14px) → ちょこっとメモ(72px) → ひと段落(130px) → ページの先頭へ(188px)。
 // ============================================================
 
 T.state.tab = "today";
@@ -133,22 +135,25 @@ T.state.tab = "today";
 T.render();
 ok("スケジュールタブに戻ると再び.fab-row-flatが付く", APP.classList.contains("fab-row-flat"));
 
-// -------- CSSの並び（v3.256: 右からページ先頭へ・＋・ちょこっとメモの順）を検証 --------
+// -------- CSSの並び（v3.263: 右から＋・ちょこっとメモ・ひと段落・ページ先頭への順）を検証 --------
 const cssSrc = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
 const flatTopRule = cssSrc.match(/\.app\.fab-row-flat \.fab-top\{([^}]*)\}/);
 const flatFabRule = cssSrc.match(/\.app\.fab-row-flat \.fab\{([^}]*)\}/);
 const flatMenuRule = cssSrc.match(/\.app\.fab-row-flat \.fab-menu\{([^}]*)\}/);
 const flatNoteRule = cssSrc.match(/\.app\.fab-row-flat \.fab-note\{([^}]*)\}/);
+const fabHdRule = cssSrc.match(/\.fab-hd\{([^}]*)\}/);
 ok(".fab-row-flat時、.fab-topは＋と同じ段（bottom:64px系）に下りる",
   !!flatTopRule && /bottom:calc\(64px/.test(flatTopRule[1]));
-ok(".fab-row-flat時、.fab-topが一番右（right:14px）に来る",
-  !!flatTopRule && /right:14px/.test(flatTopRule[1]));
-ok(".fab-row-flat時、＋はその隣（right:72px）にずれる",
-  !!flatFabRule && /right:72px/.test(flatFabRule[1]));
-ok(".fab-row-flat時、＋のメニューも一緒にright:72pxへずれる（＋の真上から外れないように）",
-  !!flatMenuRule && /right:72px/.test(flatMenuRule[1]));
-ok(".fab-row-flat時、.fab-noteはさらに左（right:130px）へずれる",
-  !!flatNoteRule && /right:130px/.test(flatNoteRule[1]));
+ok(".fab-row-flat時、.fab-topが一番左（right:188px）に来る",
+  !!flatTopRule && /right:188px/.test(flatTopRule[1]));
+ok(".fab-row-flat時、＋が一番右（right:14px）に来る",
+  !!flatFabRule && /right:14px/.test(flatFabRule[1]));
+ok(".fab-row-flat時、＋のメニューも一緒にright:14pxへずれる（＋の真上から外れないように）",
+  !!flatMenuRule && /right:14px/.test(flatMenuRule[1]));
+ok(".fab-row-flat時、.fab-noteはその隣（right:72px）に来る",
+  !!flatNoteRule && /right:72px/.test(flatNoteRule[1]));
+ok("ひと段落(.fab-hd)はその隣（right:130px、ページ先頭への1つ右）に来る",
+  !!fabHdRule && /right:130px/.test(fabHdRule[1]));
 
 // -------- 素朴な正規表現で本体CSSを拾っている既存テスト（v3226-qnote-test.js）が
 // このオーバーライドを誤って本体だと誤認しないよう、本体ブロックより後ろに

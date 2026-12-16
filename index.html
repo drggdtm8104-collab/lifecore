@@ -564,9 +564,11 @@
      ちょこっとメモ(right:130px)のさらに1枠左、同じ58px間隔でright:188px。
      スケジュールタブでのみ表示（render()で制御、ちょこっとメモと同じ扱い）
      なので、.fab-noteと同様に横一列かどうかで位置を出し分ける必要はなく、
-     最初からこの位置に固定できる。 */
+     最初からこの位置に固定できる。
+     v3.263: 「ページの先頭へ」が列の一番左（right:188px）に動いたため、
+     それまでその位置だったひと段落は1枠右のright:130pxに詰めた。 */
   .fab-hd{
-    position:absolute;right:188px;bottom:calc(64px + env(safe-area-inset-bottom,0));z-index:45;
+    position:absolute;right:130px;bottom:calc(64px + env(safe-area-inset-bottom,0));z-index:45;
     width:48px;height:48px;border-radius:15px;
     background:var(--primary);color:var(--on-primary);
     display:grid;place-items:center;
@@ -581,24 +583,30 @@
      他タブでは.fab-row-flatクラスが付かないため、従来通りの縦積みレイアウトのまま。
      v3.256: 「上ボタンが一番右」との指摘で、右端を＋から「ページの先頭へ」に
      入れ替えた。右から ページの先頭へ(14px) → ＋(72px) → ちょこっとメモ(130px)。
+     v3.263: 「一番上に行くボタンは一番左側に移動して」との指摘で、
+     「ページの先頭へ」を列の一番左（right:188px、ひと段落のさらに1枠左）
+     へ。残り3つ（＋・ちょこっとメモ・ひと段落）はそれぞれ1枠ずつ右（画面端
+     寄り）に詰め、右から ＋(14px) → ちょこっとメモ(72px) → ひと段落(130px)
+     → ページの先頭へ(188px)の順になった。
      （このブロックは.fab-note本体のCSSより後ろに置くこと——既存テストが
      /\.fab-note\{([^}]*)\}/のような素朴な正規表現で「最初に出てくる
      .fab-note{...}」を本体の宣言として拾っているため、先に書くと
      このオーバーライドの方を誤って本体だと判定してしまう。） */
   .app.fab-row-flat .fab-top{
-    bottom:calc(64px + env(safe-area-inset-bottom,0));right:14px;
+    bottom:calc(64px + env(safe-area-inset-bottom,0));right:188px;
   }
   .app.fab-row-flat .fab{
-    right:72px;
+    right:14px;
   }
   .app.fab-row-flat .fab-note{
-    right:130px;
+    right:72px;
   }
   /* v3.256: fab-menu（＋タップ時に開く操作一覧）は.fabとは別要素で、
      right:14pxに固定配置されている。.fabをこの段で72pxへ動かした以上、
-     メニューも一緒に動かさないと＋の真上から外れてしまう。 */
+     メニューも一緒に動かさないと＋の真上から外れてしまう。
+     v3.263: ＋がright:14pxに戻ったため、メニューも揃えて14pxに戻す。 */
   .app.fab-row-flat .fab-menu{
-    right:72px;
+    right:14px;
   }
   .fab-menu button{
     background:var(--surface);border:1px solid var(--hairline);
@@ -1527,7 +1535,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.262";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.263";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
