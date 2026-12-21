@@ -1538,7 +1538,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.264";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.265";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
@@ -3001,6 +3001,27 @@ function ensureAutoTemplate(d){
   const tplId = db.weekdayTpl && db.weekdayTpl[wd];
   if(!tplId || !db.templates.find(t=>t.id===tplId)) return;
   applyTemplate(d, tplId);
+}
+
+// v3.265: 「テンプレの内容と自動でセットされる内容に差異がある（時間が
+// 1時間ずれていた）。前の状態になっている気がする」との指摘。原因は、
+// ensureAutoTemplate()のガード（一度templateIdが付いた日には二度と
+// 触らない）のせいで、today以外の日は一度このテンプレが適用されると、
+// テンプレ側を後から編集してもその日はそれを知らず、最初に開いた時点の
+// 内容のまま凍結されていたこと——tpl-save時の自動反映はtodayだけが対象
+// だった。このテンプレが既に適用済みの「今日以降」のすべての日
+// （db.dayMeta）へ、保存のたびに同じ内容を配り直す。
+function reapplyTemplateToUsedDays(tpl){
+  if(!tpl) return 0;
+  const today = todayStr();
+  let count = 0;
+  Object.keys(db.dayMeta).forEach(d=>{
+    if(d < today) return;
+    if(db.dayMeta[d].templateId !== tpl.id) return;
+    applyTemplate(d, tpl.id);
+    count++;
+  });
+  return count;
 }
 
 /* テンプレートを外す: テンプレ由来で未着手のタスク実施と、テンプレ由来の予定を消す。
@@ -5122,6 +5143,13 @@ document.addEventListener("click", e=>{
       state.tab = v;
       if(v==="today") state.date = todayStr();
       if(v==="notes") state.noteId = null;   // メモタブは常に一覧から
+      // v3.265: 「テンプレートを開いた時はタイムライン側がデフォルトになる
+      // ように」との指摘。編集画面(tplView="edit")のまま別タブへ移動して
+      // 戻ってくると、その状態が state に残っていてそのまま再表示されて
+      // いた——タブバーからテンプレートタブを開いた時は常にタイムラインから
+      // 始まるようにする（go-tpl-editなど、意図して編集画面へ直接飛ぶ
+      // 個別の導線はこのcaseを通らないので影響しない）。
+      if(v==="templates") state.tplView = "timeline";
       closeFab(); render();
       if(state.tab==="today" && state.date===todayStr()) scrollToNow(); else M.scrollTop = 0;
       break;
@@ -5786,12 +5814,9 @@ document.addEventListener("click", e=>{
         tpl.tasks = draft.tasks;
       }
       state._tplDraft = null;   // 保存ずみになったので、次の render で新鮮な下書きを作る
-      // if today already uses this template, refresh today's timeline now
-      const today = todayStr();
-      const reapplied = tpl && db.dayMeta[today] && db.dayMeta[today].templateId === tpl.id;
-      if(reapplied) applyTemplate(today, tpl.id);
+      const reappliedCount = reapplyTemplateToUsedDays(tpl);
       save(); render();
-      toast(reapplied ? "保存して今日の予定に反映しました" : "テンプレートを保存しました"); break;
+      toast(reappliedCount ? "保存して予定に反映しました" : "テンプレートを保存しました"); break;
     }
 
     case "copy-export": {
