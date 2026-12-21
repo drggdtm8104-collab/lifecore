@@ -103,9 +103,10 @@ T.renderTemplates();
   ok("タイムライン表示でも複製ボタンが出る", /data-act="tpl-dup"/.test(html));
   ok("タイムライン表示でも削除ボタンが出る（テンプレが2つ以上）", /data-act="tpl-del"/.test(html));
   ok("タイムライン表示では保存ボタンは出ない（下書きが無いので無意味）", !/data-act="tpl-save"/.test(html));
-  // 複製・削除は同じ1行（flexコンテナ）に収まっている
-  const rowMatch = html.match(/<div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap">[\s\S]*?<\/div>/);
+  // 複製・削除・タイムライン/編集トグルは同じ1行（flexコンテナ）に収まっている(v3.265)
+  const rowMatch = html.match(/<div style="display:flex;align-items:center[\s\S]{0,600}/);
   ok("複製・削除ボタンが1つのflex行の中にある", !!rowMatch && rowMatch[0].includes("tpl-dup") && rowMatch[0].includes("tpl-del"));
+  ok("タイムライン/編集トグルも同じ行に合流している(v3.265)", !!rowMatch && rowMatch[0].includes("tpl-view"));
 }
 
 // -------- 1. 編集画面では複製・削除・保存が同じ1行に収まる --------
@@ -113,7 +114,7 @@ T.state.tplView = "edit";
 T.renderTemplates();
 {
   const html = elStore.main._html;
-  const rowMatch = html.match(/<div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap">[\s\S]*?<\/div>/);
+  const rowMatch = html.match(/<div style="display:flex;align-items:center[\s\S]{0,600}/);
   ok("編集画面では複製・削除・保存の3つが同じ行にある",
     !!rowMatch && rowMatch[0].includes("tpl-dup") && rowMatch[0].includes("tpl-del") && rowMatch[0].includes("tpl-save"));
   ok("保存ボタンはmargin-left:autoで右端に寄る", /data-act="tpl-save"/.test(html) && html.includes('style="margin-left:auto" data-act="tpl-save"'));

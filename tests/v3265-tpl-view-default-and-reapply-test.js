@@ -94,25 +94,26 @@ function dispatchClick(dataAct, extra){
 
 // ============================================================
 // v3.265-1: 「テンプレートを開いた時はタイムライン側がデフォルトに
-// なるように」——編集画面のまま別タブへ行って戻ってくると、state.tplView
-// が"edit"のまま残っていた。タブバーからテンプレートタブを開いた時は
-// 常にタイムラインから始まるようにする。
+// なるように」。当初はタブバーのcase "tab"にリセットを入れたが、実際には
+// テンプレ画面はrenderTabbar()の下タブ(today/tasks/history/notes)に
+// 含まれておらず、"go-tpl-edit"（スケジュール画面の「テンプレを編集」
+// アイコン）からしか入れない——つまりcase "tab"にv==="templates"が来る
+// ことは無く、その修正は一度も実行されていなかった。本当の入口である
+// go-tpl-editの方をtplView="timeline"に直すのが正しい修正。
 // ============================================================
 T.state.tplView = "edit";   // 直前に編集画面を開いていた状態を再現
-dispatchClick("tab", { v:"templates" });
-ok("タブバーからテンプレートタブを開くとタイムラインがデフォルトになる", T.state.tab==="templates" && T.state.tplView==="timeline");
-
-// 他タブへ移った後、再度タブバーで開いても毎回タイムラインに戻る
-T.state.tplView = "edit";
-dispatchClick("tab", { v:"today" });
-dispatchClick("tab", { v:"templates" });
-ok("一度他タブへ移ってから戻っても毎回タイムラインになる", T.state.tplView==="timeline");
-
-// go-tpl-edit（スケジュール画面から「テンプレを編集」した時の専用導線）は
-// このcaseを通らないので、引き続き編集画面へ直接飛べる（影響がないことの確認）
 T.db.dayMeta = T.db.dayMeta || {};
 dispatchClick("go-tpl-edit");
-ok("go-tpl-editは今回の変更の影響を受けず引き続き編集画面へ直接飛ぶ", T.state.tplView==="edit");
+ok("go-tpl-editで開くとタイムラインがデフォルトになる", T.state.tab==="templates" && T.state.tplView==="timeline");
+
+// 編集画面に切り替えた後でも、改めてgo-tpl-editで開き直せば毎回タイムラインに戻る
+T.state.tplView = "edit";
+dispatchClick("go-tpl-edit");
+ok("編集画面にしていても開き直すと毎回タイムラインになる", T.state.tplView==="timeline");
+
+// テンプレ画面内の「編集」トグル（tpl-view）自体は従来どおり編集へ切り替えられる
+dispatchClick("tpl-view", { v:"edit" });
+ok("画面内の「編集」トグルは引き続き編集ビューへ切り替えられる", T.state.tplView==="edit");
 
 // ============================================================
 // v3.265-2: 「テンプレートに登録されている内容と自動でセットされる内容に

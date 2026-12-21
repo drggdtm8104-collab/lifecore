@@ -1538,7 +1538,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.265";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.266";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
@@ -4096,16 +4096,17 @@ function renderTemplates(){
     // 変えない。db.templates を直接読むタイムライン画面など他の画面に、保存前の編集が
     // 漏れて見えてしまう事故を防ぐため。
     const draft = getTplDraft(tpl);
-    html += `<div class="seg" style="margin:10px 0 2px">
-      <button class="${tv==="timeline"?"on":""}" data-act="tpl-view" data-v="timeline">タイムライン</button>
-      <button class="${tv==="edit"?"on":""}" data-act="tpl-view" data-v="edit">編集</button>
-    </div>`;
     // v3.248: 「複製、削除、保存ボタンは1行に収まるように」「編集画面じゃ
-    // なくても複製できるように」との要望。以前は複製・削除ボタンが「編集」
-    // ビューの中だけにあり、それぞれ別の行に縦に並んでいた。タイムライン／
-    // 編集どちらでも出る共通の1行に移し、ラベルも短くして収まりやすくした
-    // （保存は下書きの確定なので、編集ビューの時だけこの行に出す）。
-    html += `<div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+    // なくても複製できるように」との要望で、複製・削除・保存を共通の1行に
+    // まとめた（保存は下書きの確定なので、編集ビューの時だけこの行に出す）。
+    // v3.265: 「ついでに複製や削除ボタンも同じ1列に」との指摘で、タイムライン／
+    // 編集の切替トグルもこの同じ行に合流させた（.segはinline-flexなので
+    // 他のボタンと並んでも幅いっぱいにはならない）。
+    html += `<div style="display:flex;align-items:center;gap:8px;margin:10px 0 10px;flex-wrap:wrap">
+      <div class="seg" style="margin:0">
+        <button class="${tv==="timeline"?"on":""}" data-act="tpl-view" data-v="timeline">タイムライン</button>
+        <button class="${tv==="edit"?"on":""}" data-act="tpl-view" data-v="edit">編集</button>
+      </div>
       <button class="btn ghost" data-act="tpl-dup">複製</button>
       ${db.templates.length>1 ? `<button class="btn ghost" style="color:var(--over);border-color:var(--over)" data-act="tpl-del">削除</button>` : ""}
       ${tv==="edit" ? `<button class="btn primary" style="margin-left:auto" data-act="tpl-save">保存</button>` : ""}
@@ -5143,13 +5144,6 @@ document.addEventListener("click", e=>{
       state.tab = v;
       if(v==="today") state.date = todayStr();
       if(v==="notes") state.noteId = null;   // メモタブは常に一覧から
-      // v3.265: 「テンプレートを開いた時はタイムライン側がデフォルトになる
-      // ように」との指摘。編集画面(tplView="edit")のまま別タブへ移動して
-      // 戻ってくると、その状態が state に残っていてそのまま再表示されて
-      // いた——タブバーからテンプレートタブを開いた時は常にタイムラインから
-      // 始まるようにする（go-tpl-editなど、意図して編集画面へ直接飛ぶ
-      // 個別の導線はこのcaseを通らないので影響しない）。
-      if(v==="templates") state.tplView = "timeline";
       closeFab(); render();
       if(state.tab==="today" && state.date===todayStr()) scrollToNow(); else M.scrollTop = 0;
       break;
@@ -5211,10 +5205,16 @@ document.addEventListener("click", e=>{
       break;
     }
     case "go-tpl-edit": {
+      // v3.265: 「テンプレートを開いた時はタイムライン側がデフォルトになる
+      // ように」との指摘。テンプレ画面はこのアクションからしか入れない
+      // （renderTabbarの下タブには"templates"が無い）ため、ここがテンプレ
+      // 画面を開く唯一の入口——以前はここで常にtplView="edit"にしていたため、
+      // 「タイムラインを既定にする」側のcase "tab"への修正は実際には一度も
+      // 通らず効いていなかった。編集したい時は画面内の「編集」トグルで切り替える。
       const m = db.dayMeta[state.date];
       state.tab = "templates";
       if(m && m.templateId) state.settingsTplId = m.templateId;
-      state.tplView = "edit";
+      state.tplView = "timeline";
       render(); M.scrollTop = 0; break;
     }
     case "go-today": state.tab="today"; render(); M.scrollTop=0; break;
