@@ -1538,7 +1538,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.266";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.267";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
@@ -6128,9 +6128,25 @@ if(location.hash === "#devmemo"){
   state.tab = "settings";
   state._setOpen.add("devmemo");
 }
+// v3.267: プッシュ通知をタップしてアプリが新規に開かれた時、タイムテーブルの
+// 「確認」からToDoリストの該当カードへ飛ぶのと同じ仕組みで、通知の対象タスクへ
+// 直接ジャンプできるようにする。URLクエリ(?occ=<occurrence id>&d=<date>)は
+// Service Worker側のnotificationclickが付与する（sw.js参照）。既にアプリが
+// 開いている状態でタップされた場合はURL遷移ではなくpostMessageで届く
+// （下記のserviceWorker "message" リスナー）ので、ここでは起動時の分だけ扱う。
+const notifParams = typeof URLSearchParams !== "undefined" ? new URLSearchParams(location.search) : null;
+const notifOccId = notifParams ? notifParams.get("occ") : null;
+if(notifOccId){
+  state.tab = "today";
+  state.todayView = "list";
+  state._highlightOccId = notifOccId;
+  if(notifParams.get("d")) state.date = notifParams.get("d");
+  history.replaceState(null, "", location.pathname + location.hash);
+}
 try{
   render();
-  if(state.tab==="today" && state.date===todayStr()) scrollToNow();
+  if(notifOccId) scrollToOcc(notifOccId);
+  else if(state.tab==="today" && state.date===todayStr()) scrollToNow();
   if(location.hash === "#devmemo") document.getElementById("devMemoArea")?.focus();
 }
 catch(e){ console.error("initial render failed", e); }   // instant paint from the local cache
@@ -6164,6 +6180,19 @@ try{
       reg => dbg("[pwa] service worker registration OK, scope:", reg.scope),
       err => dbg("[pwa] service worker registration FAILED:", err && err.message)
     );
+    // v3.267: 通知をタップした時、アプリが既に開いていればsw.jsはURL遷移
+    // ではなくこのタブへpostMessageしてくる（起動時のURLクエリ分岐は上の
+    // notifOccId側が担当）。同じ「ToDoリストの該当カードへ飛ぶ」処理をする。
+    navigator.serviceWorker.addEventListener("message", e=>{
+      const occId = e.data && e.data.type==="go-to-occ" && e.data.occId;
+      if(!occId) return;
+      state.tab = "today";
+      state.todayView = "list";
+      state._highlightOccId = occId;
+      if(e.data.date) state.date = e.data.date;
+      render();
+      scrollToOcc(occId);
+    });
   } else {
     dbg("[pwa] navigator.serviceWorker is not available in this context");
   }

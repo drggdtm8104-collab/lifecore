@@ -2,7 +2,7 @@
 //
 // 更新のたびに CACHE_VERSION を変える（例: "v3.108" のようにAPP_VERSIONと合わせる）。
 // 変えないと、古いキャッシュがいつまでも使われ続けて新しい版が反映されない。
-const CACHE_VERSION = "v3.266";
+const CACHE_VERSION = "v3.267";
 const CACHE_NAME = "lifecore-" + CACHE_VERSION;
 
 // 同一オリジンの、アプリを開くために最低限必要なファイルだけを事前キャッシュする。
@@ -77,19 +77,34 @@ self.addEventListener("push", (event) => {
       // tag指定: プッシュサービス側の再送などで同じ通知が複数回届いても、
       // 端末側では重複して積み重ならず1件の更新として扱われる。
       tag: data.tag || undefined,
+      // v3.267: タイムテーブルの「確認」から対象タスクへ飛ぶのと同じ仕組みを
+      // 通知タップでも使えるよう、occurrence id・日付を通知自体に持たせておく
+      // （notificationclickで読み出す。worker.js側が無ければnullを送ってくる）。
+      data: { occId: data.occId || null, date: data.date || null },
     })
   );
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
+  const occId = event.notification.data && event.notification.data.occId;
+  const date = event.notification.data && event.notification.data.date;
+  const url = occId
+    ? "./index.html?occ=" + encodeURIComponent(occId) + (date ? "&d=" + encodeURIComponent(date) : "")
+    : "./index.html";
   event.waitUntil(
     (async () => {
       const list = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
       for (const c of list) {
-        if ("focus" in c) return c.focus();
+        if ("focus" in c) {
+          await c.focus();
+          // v3.267: 既に開いているタブはURL遷移（フルリロード）ではなく、
+          // 起動中のアプリへメッセージを送って該当タスクへジャンプさせる。
+          if (occId && "postMessage" in c) c.postMessage({ type: "go-to-occ", occId, date });
+          return;
+        }
       }
-      if (self.clients.openWindow) return self.clients.openWindow("./index.html");
+      if (self.clients.openWindow) return self.clients.openWindow(url);
     })()
   );
 });
