@@ -2,7 +2,7 @@
 //
 // 更新のたびに CACHE_VERSION を変える（例: "v3.108" のようにAPP_VERSIONと合わせる）。
 // 変えないと、古いキャッシュがいつまでも使われ続けて新しい版が反映されない。
-const CACHE_VERSION = "v3.267";
+const CACHE_VERSION = "v3.268";
 const CACHE_NAME = "lifecore-" + CACHE_VERSION;
 
 // 同一オリジンの、アプリを開くために最低限必要なファイルだけを事前キャッシュする。
@@ -96,13 +96,25 @@ self.addEventListener("notificationclick", (event) => {
     (async () => {
       const list = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
       for (const c of list) {
-        if ("focus" in c) {
-          await c.focus();
-          // v3.267: 既に開いているタブはURL遷移（フルリロード）ではなく、
-          // 起動中のアプリへメッセージを送って該当タスクへジャンプさせる。
-          if (occId && "postMessage" in c) c.postMessage({ type: "go-to-occ", occId, date });
-          return;
+        if (!("focus" in c)) continue;
+        await c.focus();
+        if (occId) {
+          // v3.268: v3.267はpostMessageだけに頼っていたが、裏で止まっていた
+          // タブが実はOS側で既に終了していて（focus()で復帰はするが中身は
+          // 再読み込みされる）、その再読み込み後のページにはまだ
+          // メッセージリスナーが無く、postMessageが黙って失われる
+          // ケースがあった——「通知から飛んでそのページに、行ける時と
+          // 行けない時がある」の原因。navigate()ならタブが生きていても
+          // 死んでいても、遷移先URL自体にoccId/dateが乗っているので、
+          // index.html側の起動時クエリ処理で同じようにジャンプできる。
+          let navigated = false;
+          if ("navigate" in c) {
+            try { await c.navigate(url); navigated = true; } catch (e) {}
+          }
+          // navigate()が無い/失敗した場合だけ、従来のpostMessageにフォールバック
+          if (!navigated && "postMessage" in c) c.postMessage({ type: "go-to-occ", occId, date });
         }
+        return;
       }
       if (self.clients.openWindow) return self.clients.openWindow(url);
     })()

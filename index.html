@@ -1538,7 +1538,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.267";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.268";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
@@ -2234,6 +2234,14 @@ async function initDB(){
       db = localIsSample ? fresh : mergeDb(db, fresh);
       try{ render(); dbg(`[sync] ${label} adopt render OK`); }
       catch(e){ dbg(`[sync] ${label} adopt render THREW:`, e.message); db = prev; safeRender(); return false; }
+      // v3.268: 通知をタップして起動した直後は、まだこの端末のローカル
+      // キャッシュに対象occurrenceが無く（iOSはアプリを完全に閉じると
+      // localStorageを消すため、特に起こりやすい）、起動時点の
+      // scrollToOcc()がカードを見つけられないことがある。ここでようやく
+      // クラウドの最新データが揃うので、ハイライト対象が残っていれば
+      // 改めてスクロールし直す（「通知から飛んでそのページに、行ける時と
+      // 行けない時がある」との指摘の原因）。
+      if(state._highlightOccId) scrollToOcc(state._highlightOccId);
       dbReady = true;
       saveLocal();
       if(localIsSample){
