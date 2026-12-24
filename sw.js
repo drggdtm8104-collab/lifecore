@@ -2,7 +2,7 @@
 //
 // 更新のたびに CACHE_VERSION を変える（例: "v3.108" のようにAPP_VERSIONと合わせる）。
 // 変えないと、古いキャッシュがいつまでも使われ続けて新しい版が反映されない。
-const CACHE_VERSION = "v3.268";
+const CACHE_VERSION = "v3.269";
 const CACHE_NAME = "lifecore-" + CACHE_VERSION;
 
 // 同一オリジンの、アプリを開くために最低限必要なファイルだけを事前キャッシュする。
@@ -107,11 +107,20 @@ self.addEventListener("notificationclick", (event) => {
           // 行けない時がある」の原因。navigate()ならタブが生きていても
           // 死んでいても、遷移先URL自体にoccId/dateが乗っているので、
           // index.html側の起動時クエリ処理で同じようにジャンプできる。
+          // v3.269: navigate()は失敗しても例外を投げず、遷移しなかった
+          // ことをnullの戻り値だけで示す場合がある（例: ページ側で
+          // 遷移前の確認が必要な状態だった等）。v3.268はこれを戻り値を
+          // 見ずに「成功」扱いしてしまい、結果どちらの手段も効かず、
+          // 開いていたタブがそのまま（別のタブを表示したまま）という
+          // 不具合になっていた——「また通知でアプリに飛んでもダメだった。
+          // 今回は履歴のページに行った」との再現報告の原因。戻り値が
+          // 本物のWindowClientであることまで確認する。
           let navigated = false;
           if ("navigate" in c) {
-            try { await c.navigate(url); navigated = true; } catch (e) {}
+            try { navigated = !!(await c.navigate(url)); } catch (e) {}
           }
-          // navigate()が無い/失敗した場合だけ、従来のpostMessageにフォールバック
+          // navigate()が無い/失敗した/何もしなかった場合だけ、従来の
+          // postMessageにフォールバック
           if (!navigated && "postMessage" in c) c.postMessage({ type: "go-to-occ", occId, date });
         }
         return;
