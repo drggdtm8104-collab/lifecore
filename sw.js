@@ -2,7 +2,7 @@
 //
 // 更新のたびに CACHE_VERSION を変える（例: "v3.108" のようにAPP_VERSIONと合わせる）。
 // 変えないと、古いキャッシュがいつまでも使われ続けて新しい版が反映されない。
-const CACHE_VERSION = "v3.269";
+const CACHE_VERSION = "v3.270";
 const CACHE_NAME = "lifecore-" + CACHE_VERSION;
 
 // 同一オリジンの、アプリを開くために最低限必要なファイルだけを事前キャッシュする。
@@ -85,6 +85,27 @@ self.addEventListener("push", (event) => {
   );
 });
 
+// v3.270: 「開いているタブ」に見えるものが、実際にはOSに凍結/終了され
+// 反応しないことがある（iOSはバックグラウンドのPWAを短時間で終了させる
+// ことがあり、経過時間が長いほど起きやすい）。navigate()・postMessageの
+// どちらも「送った」ことしか分からず「届いて実際にジャンプできたか」は
+// 分からないため、何分バックグラウンドだったかを推測するのではなく、
+// ジャンプを適用したページ自身からの確認(ACK、index.html側で送信)を
+// 一定時間待ち、来なければ「そのタブは死んでいた」とみなして新しい
+// ウィンドウを開く——という結果ベースの確実な方式にする。
+const pendingAcks = new Map();
+function waitForAck(occId, timeoutMs) {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => { pendingAcks.delete(occId); resolve(false); }, timeoutMs);
+    pendingAcks.set(occId, () => { clearTimeout(timer); resolve(true); });
+  });
+}
+self.addEventListener("message", (event) => {
+  const occId = event.data && event.data.type === "go-to-occ-ack" && event.data.occId;
+  const resolve = occId && pendingAcks.get(occId);
+  if (resolve) { resolve(); pendingAcks.delete(occId); }
+});
+
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const occId = event.notification.data && event.notification.data.occId;
@@ -95,37 +116,55 @@ self.addEventListener("notificationclick", (event) => {
   event.waitUntil(
     (async () => {
       const list = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-      for (const c of list) {
-        if (!("focus" in c)) continue;
-        await c.focus();
-        if (occId) {
-          // v3.268: v3.267はpostMessageだけに頼っていたが、裏で止まっていた
-          // タブが実はOS側で既に終了していて（focus()で復帰はするが中身は
-          // 再読み込みされる）、その再読み込み後のページにはまだ
-          // メッセージリスナーが無く、postMessageが黙って失われる
-          // ケースがあった——「通知から飛んでそのページに、行ける時と
-          // 行けない時がある」の原因。navigate()ならタブが生きていても
-          // 死んでいても、遷移先URL自体にoccId/dateが乗っているので、
-          // index.html側の起動時クエリ処理で同じようにジャンプできる。
-          // v3.269: navigate()は失敗しても例外を投げず、遷移しなかった
-          // ことをnullの戻り値だけで示す場合がある（例: ページ側で
-          // 遷移前の確認が必要な状態だった等）。v3.268はこれを戻り値を
-          // 見ずに「成功」扱いしてしまい、結果どちらの手段も効かず、
-          // 開いていたタブがそのまま（別のタブを表示したまま）という
-          // 不具合になっていた——「また通知でアプリに飛んでもダメだった。
-          // 今回は履歴のページに行った」との再現報告の原因。戻り値が
-          // 本物のWindowClientであることまで確認する。
-          let navigated = false;
-          if ("navigate" in c) {
-            try { navigated = !!(await c.navigate(url)); } catch (e) {}
-          }
-          // navigate()が無い/失敗した/何もしなかった場合だけ、従来の
-          // postMessageにフォールバック
-          if (!navigated && "postMessage" in c) c.postMessage({ type: "go-to-occ", occId, date });
-        }
+      const focusable = list.filter((c) => "focus" in c);
+
+      // アプリが全く立ち上がっていない（開いているタブが無い）場合は、
+      // 確認待ちをする相手がそもそも存在しないので、新規に開くだけでよい。
+      if (focusable.length === 0) {
+        if (self.clients.openWindow) await self.clients.openWindow(url);
         return;
       }
-      if (self.clients.openWindow) return self.clients.openWindow(url);
+
+      // ACKの受け口を、実際にジャンプを試みる前に先に用意しておく
+      // （送信後だと、極端に速いACKを取りこぼす可能性があるため）。
+      const ackPromise = occId ? waitForAck(occId, 3000) : null;
+
+      await focusable[0].focus();
+      for (const c of focusable) {
+        if (!occId) continue;
+        // v3.268: v3.267はpostMessageだけに頼っていたが、裏で止まっていた
+        // タブが実はOS側で既に終了していて（focus()で復帰はするが中身は
+        // 再読み込みされる）、その再読み込み後のページにはまだ
+        // メッセージリスナーが無く、postMessageが黙って失われる
+        // ケースがあった——「通知から飛んでそのページに、行ける時と
+        // 行けない時がある」の原因。navigate()ならタブが生きていても
+        // 死んでいても、遷移先URL自体にoccId/dateが乗っているので、
+        // index.html側の起動時クエリ処理で同じようにジャンプできる。
+        // v3.269: navigate()は失敗しても例外を投げず、遷移しなかった
+        // ことをnullの戻り値だけで示す場合がある（例: ページ側で
+        // 遷移前の確認が必要な状態だった等）。v3.268はこれを戻り値を
+        // 見ずに「成功」扱いしてしまい、結果どちらの手段も効かず、
+        // 開いていたタブがそのまま（別のタブを表示したまま）という
+        // 不具合になっていた——「また通知でアプリに飛んでもダメだった。
+        // 今回は履歴のページに行った」との再現報告の原因。戻り値が
+        // 本物のWindowClientであることまで確認する。
+        let navigated = false;
+        if ("navigate" in c) {
+          try { navigated = !!(await c.navigate(url)); } catch (e) {}
+        }
+        // navigate()が無い/失敗した/何もしなかった場合だけ、従来の
+        // postMessageにフォールバック
+        if (!navigated && "postMessage" in c) c.postMessage({ type: "go-to-occ", occId, date });
+      }
+
+      // v3.270: navigate()もpostMessageも「送った」だけで、相手のタブが
+      // 実際にそれを受け取って画面を切り替えられたとは限らない（凍結/
+      // 終了していたタブには何も届かない）。一定時間内にACKが来なければ、
+      // そのタブはあてにならなかったとみなし、新しいウィンドウを開いて
+      // 確実にジャンプさせる。
+      if (ackPromise && !(await ackPromise) && self.clients.openWindow) {
+        await self.clients.openWindow(url);
+      }
     })()
   );
 });

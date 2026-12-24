@@ -1538,7 +1538,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.269";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.270";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
@@ -6153,7 +6153,17 @@ if(notifOccId){
 }
 try{
   render();
-  if(notifOccId) scrollToOcc(notifOccId);
+  if(notifOccId){
+    scrollToOcc(notifOccId);
+    // v3.270: このページ自身が実際にジャンプを適用できたことをsw.jsへ
+    // 知らせる（sw.js側はこのACKが一定時間内に来なければ、開いていた
+    // はずのタブが実は反応しない状態だったと判断し、新しいウィンドウを
+    // 開いて確実にジャンプさせる——「立ち上げてない」「ページを開いて
+    // からどれくらい時間が経っているか」に関わらず、結果で確認する）。
+    if(navigator.serviceWorker && navigator.serviceWorker.controller){
+      navigator.serviceWorker.controller.postMessage({ type:"go-to-occ-ack", occId: notifOccId });
+    }
+  }
   else if(state.tab==="today" && state.date===todayStr()) scrollToNow();
   if(location.hash === "#devmemo") document.getElementById("devMemoArea")?.focus();
 }
@@ -6200,6 +6210,11 @@ try{
       if(e.data.date) state.date = e.data.date;
       render();
       scrollToOcc(occId);
+      // v3.270: 起動時の分岐（上のnotifOccId側）と同じく、実際にジャンプを
+      // 適用できたことをsw.jsへ知らせる（ACK）。
+      if(navigator.serviceWorker.controller){
+        navigator.serviceWorker.controller.postMessage({ type:"go-to-occ-ack", occId });
+      }
     });
   } else {
     dbg("[pwa] navigator.serviceWorker is not available in this context");
