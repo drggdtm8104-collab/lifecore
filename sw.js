@@ -2,7 +2,7 @@
 //
 // 更新のたびに CACHE_VERSION を変える（例: "v3.108" のようにAPP_VERSIONと合わせる）。
 // 変えないと、古いキャッシュがいつまでも使われ続けて新しい版が反映されない。
-const CACHE_VERSION = "v3.272";
+const CACHE_VERSION = "v3.273";
 const CACHE_NAME = "lifecore-" + CACHE_VERSION;
 
 // 同一オリジンの、アプリを開くために最低限必要なファイルだけを事前キャッシュする。
@@ -66,6 +66,43 @@ self.addEventListener("fetch", (event) => {
 
 // ---------- プッシュ通知（Phase 4: 時間指定タスクの時刻ごとに個別送信。
 //            本文の組み立てはサーバー側（push-server/worker.js）が行う） ----------
+
+// v3.273: ブラウザが裏側で購読（endpoint）を無効化・ローテーションすることが
+// あり、その場合サーバー側の古い購読はいずれ404/410で削除され、通知が
+// 画面上は「オン」のまま静かに止まる。これを検知して自動で再購読する
+// （index.html側の値をここにも複製——sw.jsはモジュールではなくindex.htmlの
+// スコープを共有できないため）。
+const PUSH_SERVER = "https://lifecore-push.dr-ggdtm8104.workers.dev";
+const PUSH_VAPID_PUBLIC_KEY = "BJFN-ycxRb1dbd3z6gnDFF2rOaS705vyPdzuH1hWQhRYOtu1eOms2N2UuGpPkYcP7XmFsAR4tnlpBGoEANB7xL4";
+const PUSH_SHARED_TOKEN = "9MH4lFLkkoLT8iS3fyC9UKnKdmQpWlDH";
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = "=".repeat((4 - base64String.length % 4) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = atob(base64);
+  const arr = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) arr[i] = raw.charCodeAt(i);
+  return arr;
+}
+
+self.addEventListener("pushsubscriptionchange", (event) => {
+  event.waitUntil(
+    (async () => {
+      try {
+        const sub = await self.registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(PUSH_VAPID_PUBLIC_KEY),
+        });
+        await fetch(PUSH_SERVER + "/subscribe", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-LifeCore-Token": PUSH_SHARED_TOKEN },
+          body: JSON.stringify(sub.toJSON()),
+        });
+      } catch (e) {}
+    })()
+  );
+});
+
 self.addEventListener("push", (event) => {
   let data = { title: "LifeCore", body: "" };
   try { if (event.data) data = event.data.json(); } catch (e) {}
