@@ -36,12 +36,15 @@ function ok(name, cond){
 ok("(A) adoptFromDBのrender成功後、_highlightOccIdが残っていればscrollToOccをやり直す",
   /adopt render OK`\); \}[\s\S]{0,700}if\(state\._highlightOccId\) scrollToOcc\(state\._highlightOccId\);/.test(src));
 
-// -------- (B) sw.js側: 既存クライアントへはnavigate()を優先し、
-//              使えない/失敗した場合だけpostMessageにフォールバック --------
+// -------- (B) sw.js側: 既存クライアントへはnavigate()を試み、
+//              postMessageはバックアップとして毎回送る（v3.275で、
+//              navigated済みクライアントへのpostMessage送信も
+//              「念のための保険」として残すよう変更——詳細はv3275の
+//              専用テスト参照） --------
 ok("(B) sw.js: notificationclickでnavigate()を優先して試みる",
-  /if \("navigate" in c\)[\s\S]{0,100}await c\.navigate\(url\)/.test(swSrc));
-ok("(B) sw.js: navigate()が使えない/失敗した場合だけpostMessageにフォールバックする",
-  /if \(!navigated && "postMessage" in c\) c\.postMessage\(\{ type: "go-to-occ", occId, date \}\)/.test(swSrc));
+  /if \(!navigatedOk\.get\(c\) && "navigate" in c\)[\s\S]{0,100}await c\.navigate\(url\)/.test(swSrc));
+ok("(B) sw.js: postMessageはnavigate()の成否に関わらずバックアップとして送る",
+  /if \("postMessage" in c\) \{[\s\S]{0,80}c\.postMessage\(\{ type: "go-to-occ", occId, date \}\);/.test(swSrc));
 ok("(B) sw.js: フォールバック用のpostMessage経路自体はv3.267から維持されている",
   /postMessage\(\{\s*type:\s*"go-to-occ"/.test(swSrc));
 

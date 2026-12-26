@@ -118,7 +118,9 @@ function sendAck(env, occId){
   const deadClient = mkClient({ navigateResult: "null" });   // v3.269が直した「nullなのに成功扱い」の状況を再現
   env2.self.clients._list = [deadClient];
   await fireNotificationClick(env2, "occB", "2026-01-02");
-  ok("2. navigate()がnullでもpostMessageへフォールバックしている", deadClient.__calls.postMessage.length === 1);
+  // v3.275: ACKが来ない間は間隔を空けて複数回postMessageを再試行するように
+  // なったので、1回だけとは限らない——最低1回は送られていることを確認する。
+  ok("2. navigate()がnullでもpostMessageへフォールバックしている", deadClient.__calls.postMessage.length >= 1);
   ok("2. ACKが来ないタブには、タイムアウト後にopenWindowで確実にジャンプさせる", env2.openWindowCalls.length === 1);
 
   // -------- 3. 開いているタブがACKを返す（生きていた）→ openWindowは呼ばれない --------
@@ -130,7 +132,10 @@ function sendAck(env, occId){
   // （sw.js側がpendingAcksへ登録し終えるのを確実に待つため、1ティック遅らせて送る）
   setTimeout(() => sendAck(env3, "occC"), 5);
   await p3;
-  ok("3. navigate()が成功したタブにはpostMessageへのフォールバックをしない", aliveClient.__calls.postMessage.length === 0);
+  // v3.275: postMessageはnavigate()の成否に関わらず毎回バックアップとして
+  // 送るようになった（navigate()だけを信用せず結果で確認する方針を、
+  // postMessage側にも一貫させた）。ここでの本質的な確認は、ACKが届いた
+  // 後は際限なく再試行し続けず、新しいウィンドウも開かないこと。
   ok("3. ACKが届いたタブには新しいウィンドウを開かない（二重に開かない）", env3.openWindowCalls.length === 0);
 
   // -------- 4. 開いているタブが複数ある → 全部に試すが、focus()は先頭だけ --------
@@ -141,8 +146,8 @@ function sendAck(env, occId){
   const p4 = fireNotificationClick(env4, "occD", "2026-01-04");
   setTimeout(() => sendAck(env4, "occD"), 5);   // どちらか一方からでもACKが来れば十分
   await p4;
-  ok("4. 複数タブがあれば全部にnavigate/postMessageを試す（1つ目）", c1.__calls.postMessage.length === 1);
-  ok("4. 複数タブがあれば全部にnavigate/postMessageを試す（2つ目）", c2.__calls.postMessage.length === 1);
+  ok("4. 複数タブがあれば全部にnavigate/postMessageを試す（1つ目）", c1.__calls.postMessage.length >= 1);
+  ok("4. 複数タブがあれば全部にnavigate/postMessageを試す（2つ目）", c2.__calls.postMessage.length >= 1);
   ok("4. focus()は先頭の1つだけに呼ぶ", c1.__calls.focus === 1 && c2.__calls.focus === 0);
   ok("4. いずれかからACKが来れば新しいウィンドウは開かない", env4.openWindowCalls.length === 0);
 

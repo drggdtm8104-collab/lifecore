@@ -2,7 +2,7 @@
 //
 // 更新のたびに CACHE_VERSION を変える（例: "v3.108" のようにAPP_VERSIONと合わせる）。
 // 変えないと、古いキャッシュがいつまでも使われ続けて新しい版が反映されない。
-const CACHE_VERSION = "v3.274";
+const CACHE_VERSION = "v3.275";
 const CACHE_NAME = "lifecore-" + CACHE_VERSION;
 
 // 同一オリジンの、アプリを開くために最低限必要なファイルだけを事前キャッシュする。
@@ -201,33 +201,49 @@ self.addEventListener("notificationclick", (event) => {
       // ACKの受け口を、実際にジャンプを試みる前に先に用意しておく
       // （送信後だと、極端に速いACKを取りこぼす可能性があるため）。
       const ackPromise = occId ? waitForAck(occId, 3000) : null;
+      let acked = false;
+      if (ackPromise) ackPromise.then((got) => { acked = got; });
 
       await focusable[0].focus();
-      for (const c of focusable) {
-        if (!occId) continue;
-        // v3.268: v3.267はpostMessageだけに頼っていたが、裏で止まっていた
-        // タブが実はOS側で既に終了していて（focus()で復帰はするが中身は
-        // 再読み込みされる）、その再読み込み後のページにはまだ
-        // メッセージリスナーが無く、postMessageが黙って失われる
-        // ケースがあった——「通知から飛んでそのページに、行ける時と
-        // 行けない時がある」の原因。navigate()ならタブが生きていても
-        // 死んでいても、遷移先URL自体にoccId/dateが乗っているので、
-        // index.html側の起動時クエリ処理で同じようにジャンプできる。
-        // v3.269: navigate()は失敗しても例外を投げず、遷移しなかった
-        // ことをnullの戻り値だけで示す場合がある（例: ページ側で
-        // 遷移前の確認が必要な状態だった等）。v3.268はこれを戻り値を
-        // 見ずに「成功」扱いしてしまい、結果どちらの手段も効かず、
-        // 開いていたタブがそのまま（別のタブを表示したまま）という
-        // 不具合になっていた——「また通知でアプリに飛んでもダメだった。
-        // 今回は履歴のページに行った」との再現報告の原因。戻り値が
-        // 本物のWindowClientであることまで確認する。
-        let navigated = false;
-        if ("navigate" in c) {
-          try { navigated = !!(await c.navigate(url)); } catch (e) {}
+      // v3.268: v3.267はpostMessageだけに頼っていたが、裏で止まっていた
+      // タブが実はOS側で既に終了していて（focus()で復帰はするが中身は
+      // 再読み込みされる）、その再読み込み後のページにはまだ
+      // メッセージリスナーが無く、postMessageが黙って失われる
+      // ケースがあった——「通知から飛んでそのページに、行ける時と
+      // 行けない時がある」の原因。navigate()ならタブが生きていても
+      // 死んでいても、遷移先URL自体にoccId/dateが乗っているので、
+      // index.html側の起動時クエリ処理で同じようにジャンプできる。
+      // v3.269: navigate()は失敗しても例外を投げず、遷移しなかった
+      // ことをnullの戻り値だけで示す場合がある（例: ページ側で
+      // 遷移前の確認が必要な状態だった等）。v3.268はこれを戻り値を
+      // 見ずに「成功」扱いしてしまい、結果どちらの手段も効かず、
+      // 開いていたタブがそのまま（別のタブを表示したまま）という
+      // 不具合になっていた——「また通知でアプリに飛んでもダメだった。
+      // 今回は履歴のページに行った」との再現報告の原因。戻り値が
+      // 本物のWindowClientであることまで確認する。
+      // v3.275: 「裏でメモのページを開いていたが、飛んだ先も開いていた
+      // ところそのまま」との再現報告。focus()の直後に一度だけ
+      // navigate()/postMessageを試す今までの作りだと、ちょうどその瞬間
+      // タブがOS側でまだ完全に復帰しきっていない（凍結から覚めきって
+      // いない）場合、一度の試行がそのまま取りこぼされて終わっていた。
+      // 新規起動時と同様、ACKが来るまで間隔を空けて複数回試すように
+      // した方が確実——navigate()は一度truthyが取れたクライアントには
+      // 二重に遷移させない（無駄な再読み込みを避ける）が、postMessageは
+      // 毎回バックアップとして送る。
+      const navigatedOk = new Map();
+      for (const delay of [0, 300, 900, 1800]) {
+        if (acked) break;
+        if (delay) await sleep(delay);
+        if (acked) break;
+        for (const c of focusable) {
+          if (!occId) continue;
+          if (!navigatedOk.get(c) && "navigate" in c) {
+            try { if (await c.navigate(url)) navigatedOk.set(c, true); } catch (e) {}
+          }
+          if ("postMessage" in c) {
+            try { c.postMessage({ type: "go-to-occ", occId, date }); } catch (e) {}
+          }
         }
-        // navigate()が無い/失敗した/何もしなかった場合だけ、従来の
-        // postMessageにフォールバック
-        if (!navigated && "postMessage" in c) c.postMessage({ type: "go-to-occ", occId, date });
       }
 
       // v3.270: navigate()もpostMessageも「送った」だけで、相手のタブが

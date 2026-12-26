@@ -21,16 +21,21 @@ function ok(name, cond){
 // 確認し、そうでなければpostMessageへフォールバックするよう直した。
 // ============================================================
 
+// v3.275: 判定の形は変わった（navigatedOk Mapで成功済みクライアントを
+// 覚えておく形）が、「navigate()の戻り値そのものを見て判定する」という
+// ここでのポイントは変わらず維持されている。
 ok("notificationclickはnavigate()の戻り値がtruthyな場合だけ成功扱いする（例外の有無だけで判定していない）",
-  /let navigated = false;[\s\S]{0,60}if \("navigate" in c\)[\s\S]{0,80}navigated = !!\(await c\.navigate\(url\)\);/.test(swSrc));
+  /if \(!navigatedOk\.get\(c\) && "navigate" in c\)[\s\S]{0,80}if \(await c\.navigate\(url\)\) navigatedOk\.set\(c, true\);/.test(swSrc));
 
 // 戻り値を見ない旧実装（例外さえ出なければnavigated=trueにしてしまう書き方）には
 // 戻っていないことも確認しておく。
 ok("navigate()成功の判定に、例外の有無だけに頼る書き方（await c.navigate(url); navigated = true;）が残っていない",
   !/await c\.navigate\(url\); navigated = true;/.test(swSrc));
 
-ok("navigate()が成功しなかった(nullを含む)場合は、従来通りpostMessageにフォールバックする",
-  /if \(!navigated && "postMessage" in c\) c\.postMessage\(\{ type: "go-to-occ", occId, date \}\)/.test(swSrc));
+// v3.275: postMessageは「navigate()が失敗した場合だけ」ではなく、
+// 毎回バックアップとして送るようになった（詳細はv3275の専用テスト参照）。
+ok("navigate()の成否に関わらず、postMessageもバックアップとして送る",
+  /if \("postMessage" in c\) \{[\s\S]{0,80}c\.postMessage\(\{ type: "go-to-occ", occId, date \}\);/.test(swSrc));
 
 console.log(fail === 0 ? "\nALL PASS" : `\n${fail} FAILURES`);
 process.exit(fail ? 1 : 0);
