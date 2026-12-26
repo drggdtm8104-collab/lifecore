@@ -96,13 +96,18 @@ vm.runInContext(`globalThis.__t = {
   get db(){ return db; }, set db(v){ db=v; },
   get state(){ return state; }, render,
   get pushSubState(){ return pushSubState; }, set pushSubState(v){ pushSubState=v; },
-  todaysTimedTasks, schedulePushTasksSync, todayStr,
+  get pushSyncEnabled(){ return pushSyncEnabled; }, set pushSyncEnabled(v){ pushSyncEnabled=v; },
+  todaysTimedTasks, schedulePushTasksSync, todayStr, jstScheduleDateStr,
 };`, sandbox);
 const T = sandbox.__t;
 
 function flush(n){ return n<=0 ? Promise.resolve() : Promise.resolve().then(()=>flush(n-1)); }
 
-const today = T.todayStr();
+// v3.276: todaysTimedTasks()/doPushTasksSync()はtodayStr()ではなく
+// jstScheduleDateStr()（常にJST基準）で「今日」を判定するようになった
+// ので、テストもそちらに合わせる（テスト実行環境がJST以外でも正しく
+// 動くように）。
+const today = T.jstScheduleDateStr();
 
 // v3.118（Phase 4）: 「毎朝8時のまとめ通知」は廃止し、時間が決まっている
 // タスクの時刻ごとに個別通知する方式に置き換えた——ユーザーの指示
@@ -130,8 +135,12 @@ const o1 = tasks.find(t=>t.id==="o1");
 ok("each entry carries id, name, and time", o1 && o1.name === "歯磨き" && o1.time === "07:30");
 
 // -------- Test 2: schedulePushTasksSync() は通知オフの間は何もしない --------
+// v3.276: 同期の可否はpushSubState（この端末だけの状態）ではなく
+// pushSyncEnabled（他端末がオンの場合も含む）を見るようになったので、
+// テストでもそちらを直接制御する。
 fetchCalls = [];
 T.pushSubState = "off";
+T.pushSyncEnabled = false;
 T.schedulePushTasksSync();
 flush(10).then(() => {
   ok("no /today-digest request sent while pushSubState is 'off'", !fetchCalls.some(c=>c.url.endsWith("/today-digest")));
@@ -140,6 +149,7 @@ flush(10).then(() => {
   return new Promise(resolve => {
     fetchCalls = [];
     T.pushSubState = "on";
+    T.pushSyncEnabled = true;
     T.schedulePushTasksSync();
     setTimeout(resolve, 3200);   // 3秒デバウンスを超えるまで待つ
   });

@@ -1538,7 +1538,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.275";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.276";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
@@ -5588,6 +5588,7 @@ document.addEventListener("click", e=>{
               await sub.unsubscribe();
             }
             pushSubState = "off"; render(); toast("通知をオフにしました");
+            await recomputePushSyncEnabled();   // 他の端末がまだオンなら、この端末の同期は続ける
             return;
           }
           const perm = await Notification.requestPermission();
@@ -5610,7 +5611,7 @@ document.addEventListener("click", e=>{
             const text = await res.text().catch(()=> "");
             throw new Error(`サーバーへの登録に失敗しました（${res.status}）${text}`);
           }
-          pushSubState = "on"; render(); toast("通知をオンにしました");
+          pushSubState = "on"; pushSyncEnabled = true; render(); toast("通知をオンにしました");
           schedulePushTasksSync();   // 初回は次のsave()を待たず、すぐ時間指定タスクを同期する
         }catch(e){
           toast("通知の設定でエラーが発生しました: " + e.message);
@@ -6242,10 +6243,33 @@ try{
 // 併用ではない）。通知をオンにしている場合に限り、今日のまだ終わって
 // いない・時間が決まっているタスクの id・名前・時刻をサーバーへ同期する。
 // 通知をオフのままなら何も送らない。
+//
+// v3.276: todayStr()は端末のローカル時刻帯に依存する（dstr()が
+// getFullYear/getMonth/getDateというローカル時刻のメソッドを使うため）。
+// サーバー側（push-server/worker.js）は常にJST（UTC+9）固定で「今日」を
+// 計算しているため、海外渡航などで端末の時刻帯がJST以外になると、両者の
+// 「今日」の文字列が食い違い、digest.date !== scheduleDate の判定に
+// 常に引っかかって通知が無言で止まる。通知の同期だけはtodayStr()では
+// なく、サーバーと同じ計算（UTC+9・深夜4時始まりのスケジュール日）を
+// 使うようにする——アプリの他の部分（スケジュール表示・履歴など）の
+// 「今日」は従来通り端末のローカル時刻帯のままでよい（渡航中もその場の
+// 感覚に合わせたいはずなので、ここは変えない）。
+function jstScheduleDateStr(){
+  const d = new Date(Date.now() + 9*60*60*1000);
+  if(d.getUTCHours() < NIGHT_END_HOUR) d.setUTCDate(d.getUTCDate()-1);
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())}`;
+}
 const PUSH_SERVER = "https://lifecore-push.dr-ggdtm8104.workers.dev";
 const PUSH_VAPID_PUBLIC_KEY = "BJFN-ycxRb1dbd3z6gnDFF2rOaS705vyPdzuH1hWQhRYOtu1eOms2N2UuGpPkYcP7XmFsAR4tnlpBGoEANB7xL4";
 const PUSH_SHARED_TOKEN = "9MH4lFLkkoLT8iS3fyC9UKnKdmQpWlDH";
-let pushSubState = "checking";   // "checking" | "unsupported" | "off" | "on"
+let pushSubState = "checking";   // "checking" | "unsupported" | "off" | "on" — この端末だけの状態
+// v3.276: 「通知はスマホでオン、普段の編集は別のPCでしている」場合、
+// pushSubStateはPC側では"off"のままなので、PCでの編集がサーバーの
+// デジェストに一切反映されない不具合があった（通知自体はオンの端末が
+// 持つ単一の購読を使い続けるが、その中身は古いまま）。同期の可否は
+// この端末のpushSubStateだけでなく、サーバーに「どこかの端末で購読が
+// アクティブか」を確認した結果も合わせて判断する。
+let pushSyncEnabled = false;
 
 function urlBase64ToUint8Array(base64String){
   const padding = "=".repeat((4 - base64String.length % 4) % 4);
@@ -6256,15 +6280,27 @@ function urlBase64ToUint8Array(base64String){
   return arr;
 }
 
+async function recomputePushSyncEnabled(){
+  pushSyncEnabled = pushSubState === "on";
+  if(pushSyncEnabled) return;
+  try{
+    const res = await fetch(PUSH_SERVER + "/subscription-status", { headers:{ "X-LifeCore-Token": PUSH_SHARED_TOKEN } });
+    if(res.ok){ const j = await res.json(); pushSyncEnabled = !!(j && j.active); }
+  }catch(e){ dbg("[push] subscription-status check failed:", e.message); }
+}
+
 async function refreshPushState(){
   try{
-    if(!("serviceWorker" in navigator) || !("PushManager" in window)){ pushSubState = "unsupported"; return; }
-    const reg = await navigator.serviceWorker.ready;
-    const sub = await reg.pushManager.getSubscription();
-    pushSubState = sub ? "on" : "off";
+    if(!("serviceWorker" in navigator) || !("PushManager" in window)){ pushSubState = "unsupported"; }
+    else{
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.getSubscription();
+      pushSubState = sub ? "on" : "off";
+    }
   }catch(e){ pushSubState = "off"; }
   if(state.tab==="settings") safeRender();
-  if(pushSubState==="on") schedulePushTasksSync();
+  await recomputePushSyncEnabled();
+  if(pushSyncEnabled) schedulePushTasksSync();
 }
 refreshPushState();
 
@@ -6274,7 +6310,7 @@ refreshPushState();
 // 無い（＝まだ時間未定の）ものは対象外——「時間が決まっているタスクに
 // 関して」というユーザーの指示どおり。
 function todaysTimedTasks(){
-  const t = todayStr();
+  const t = jstScheduleDateStr();
   return db.occurrences
     .filter(o => o.date===t && !o.plan && o.status!=="done" && o.plannedStart)
     .map(o => ({ id:o.id, name:occName(o), time:o.plannedStart }))
@@ -6335,13 +6371,44 @@ function doPushTasksSync(){
   const tasks = todaysTimedTasks();
   fetch(PUSH_SERVER + "/today-digest", {
     method:"POST", headers:{ "Content-Type":"application/json", "X-LifeCore-Token": PUSH_SHARED_TOKEN },
-    body: JSON.stringify({ date: todayStr(), tasks }),
+    body: JSON.stringify({ date: jstScheduleDateStr(), tasks }),
   }).then(res=>dbg("[push] tasks sync:", res.status)).catch(e=>dbg("[push] tasks sync failed:", e.message));
 }
 function schedulePushTasksSync(){
-  if(pushSubState !== "on") return;
+  if(!pushSyncEnabled) return;
   clearTimeout(pushDigestTimer);
   pushDigestTimer = setTimeout(()=>{ pushDigestTimer=null; doPushTasksSync(); }, 3000);
+}
+
+// v3.276: 「アプリを深夜0時をまたいで開きっぱなしにすると、その日の
+// 通知が丸ごと鳴らなくなる」バグへの対応。state.date（今見ている日）は
+// ユーザーの操作（タブ切り替え・「今日」ボタンなど）でしか進まないため、
+// 曜日ごとの自動テンプレ適用(ensureAutoTemplate)がstate.dateに対して
+// しか動かない今の作りだと、タブを開いたまま日付をまたいでも誰も
+// 気づかないまま「本当の今日」の予定（テンプレ由来の時間指定タスクも
+// 含む）が一度も作られず、todaysTimedTasks()がずっと空のまま、通知が
+// 無言で一日中鳴らなくなることがあった。ヘッダーの時計は毎分動くので
+// 一見正常に見えてしまう。表示している日とは別に、実際の暦日が進んだ
+// かどうかを毎分チェックし、進んでいれば（ユーザーが見ている画面は
+// 変えずに）本当の今日の分だけテンプレを自動適用する
+// （applyTemplate→save()が時間指定タスクのサーバー同期も面倒を見る）。
+let lastEnsuredDay = todayStr();
+function ensureRealTodayNotStale(){
+  const realToday = todayStr();
+  if(realToday === lastEnsuredDay) return;
+  // 「今日」をただ普通に眺めていただけ（意図して過去/未来の日へ移動した
+  // わけではない）なら、見ている画面も静かに新しい今日へ進める——force-
+  // closeして開き直した時と同じ状態に自然に揃える。意図的に別の日を見て
+  // いる場合は、その表示は一切変えない（裏側のテンプレ適用だけ済ませて
+  // おき、後で本当に「今日」へ戻った時に備える）。
+  const wasOnToday = (state.tab==="today" && state.date===lastEnsuredDay);
+  lastEnsuredDay = realToday;
+  try{ ensureAutoTemplate(realToday); }
+  catch(e){ console.error("day-rollover ensureAutoTemplate failed", e); }
+  if(wasOnToday){
+    state.date = realToday;
+    try{ render(); }catch(e){ console.error("day-rollover render failed", e); }
+  }
 }
 
 /* keep the "now" marker and the header's current-time display fresh — tick
@@ -6349,6 +6416,7 @@ function schedulePushTasksSync(){
    when it's the today timeline that gets re-rendered) */
 setInterval(()=>{
   try{ renderHeader(); }catch(e){ console.error("now-tick header render failed", e); }
+  ensureRealTodayNotStale();
   if(state.tab==="today" && state.date===todayStr() && !SW.classList.contains("open")){
     const st = M.scrollTop;
     try{ renderToday(); }catch(e){ console.error("now-tick render failed", e); }

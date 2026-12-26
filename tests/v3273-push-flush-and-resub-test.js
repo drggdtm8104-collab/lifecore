@@ -64,7 +64,7 @@ function mkEl(id){
       removeItem(k){ delete store[k]; },
     }; })(),
     navigator: { onLine: true, serviceWorker: { register(){ return { then(ok){ ok&&ok({scope:"/"}); return {catch(){}}; }, catch(){} }; }, addEventListener(){} } },
-    fetch: async (url, opts) => { fetchCalls.push({ url, opts }); return { ok: true, status: 200, text: async ()=>"" }; },
+    fetch: async (url, opts) => { fetchCalls.push({ url, opts }); return { ok: true, status: 200, text: async ()=>"", json: async ()=>({ active:false }) }; },
     setTimeout, clearTimeout, setInterval, clearInterval,
     requestAnimationFrame: (fn)=>setTimeout(fn,0),
     history: { replaceState(){} },
@@ -85,9 +85,14 @@ function mkEl(id){
   vm.createContext(sandbox);
   vm.runInContext(src, sandbox, { filename: "app.js" });
 
+  // v3.276: 起動時のrefreshPushState()が（pushSyncEnabledがまだfalseの
+  // ため）/subscription-statusへ確認を1回投げる副作用があるので、
+  // このテスト自体のシナリオを計測する前に一旦クリアしておく。
+  fetchCalls.length = 0;
+
   // 通知オン状態にして、デジェスト同期を1件スケジュールする
   // （実際のデバウンス中=3秒経過前のタイミングを再現）
-  vm.runInContext(`pushSubState = "on"; schedulePushTasksSync();`, sandbox);
+  vm.runInContext(`pushSubState = "on"; pushSyncEnabled = true; schedulePushTasksSync();`, sandbox);
   ok("スケジュール直後はまだfetchされていない（3秒デバウンス中）", fetchCalls.length === 0);
 
   // バックグラウンド化（visibilitychange→hidden）を発火させる
