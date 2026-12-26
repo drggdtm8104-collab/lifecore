@@ -2,7 +2,7 @@
 //
 // 更新のたびに CACHE_VERSION を変える（例: "v3.108" のようにAPP_VERSIONと合わせる）。
 // 変えないと、古いキャッシュがいつまでも使われ続けて新しい版が反映されない。
-const CACHE_VERSION = "v3.273";
+const CACHE_VERSION = "v3.274";
 const CACHE_NAME = "lifecore-" + CACHE_VERSION;
 
 // 同一オリジンの、アプリを開くために最低限必要なファイルだけを事前キャッシュする。
@@ -143,6 +143,36 @@ self.addEventListener("message", (event) => {
   if (resolve) { resolve(); pendingAcks.delete(occId); }
 });
 
+function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
+
+// v3.274: 「ToDoリストのタスクに飛ばず、タイムテーブルにしか飛ばない」との
+// 報告。これはアプリが全く開いていない状態（通知タップでの新規起動）で
+// 一貫して起きていた——つまりURLの?occ=...クエリ自体が、起動後のページに
+// 渡っていなかった可能性が高い（一部のブラウザ/OSでは、通知からの新規
+// 起動時にclients.openWindow(url)へ渡したURLのクエリ文字列が保持されず、
+// アプリ登録時のstart_url（クエリ無し）で開かれてしまうことがある）。
+// URL頼みをやめ、新しく開いたウィンドウに対しても、既存タブと同じ
+// postMessage+ACK方式で明示的にoccId/dateを伝える。新規ページは読み込みに
+// 時間がかかりメッセージリスナーの準備が遅れることがあるため、一度だけ
+// でなく間隔を空けて複数回試し、ACKが来た時点でやめる。
+async function confirmLanding(client, occId, date, knownIds) {
+  if (!occId) return;
+  for (const delay of [0, 500, 1500, 3000]) {
+    if (delay) await sleep(delay);
+    // openWindow()がclientを返せなかった（null/未対応）場合に備え、
+    // その時点で新しく現れたクライアントをmatchAllから探す。
+    let target = client;
+    if (!target) {
+      const list = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      target = list.find((c) => "postMessage" in c && !(knownIds && knownIds.has(c.id)));
+    }
+    if (!target) continue;
+    const ackPromise = waitForAck(occId, 1200);
+    try { target.postMessage({ type: "go-to-occ", occId, date }); } catch (e) {}
+    if (await ackPromise) return;
+  }
+}
+
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const occId = event.notification.data && event.notification.data.occId;
@@ -157,8 +187,14 @@ self.addEventListener("notificationclick", (event) => {
 
       // アプリが全く立ち上がっていない（開いているタブが無い）場合は、
       // 確認待ちをする相手がそもそも存在しないので、新規に開くだけでよい。
+      // ただしv3.274: 開いた直後のクライアントに対しても、URLクエリが
+      // 失われていた場合に備えてpostMessageで確実に伝える。
       if (focusable.length === 0) {
-        if (self.clients.openWindow) await self.clients.openWindow(url);
+        if (!self.clients.openWindow) return;
+        const knownIds = new Set(list.map((c) => c.id));
+        let client;
+        try { client = await self.clients.openWindow(url); } catch (e) {}
+        await confirmLanding(client, occId, date, knownIds);
         return;
       }
 
@@ -200,7 +236,10 @@ self.addEventListener("notificationclick", (event) => {
       // そのタブはあてにならなかったとみなし、新しいウィンドウを開いて
       // 確実にジャンプさせる。
       if (ackPromise && !(await ackPromise) && self.clients.openWindow) {
-        await self.clients.openWindow(url);
+        const knownIds = new Set(list.map((c) => c.id));
+        let client;
+        try { client = await self.clients.openWindow(url); } catch (e) {}
+        await confirmLanding(client, occId, date, knownIds);
       }
     })()
   );

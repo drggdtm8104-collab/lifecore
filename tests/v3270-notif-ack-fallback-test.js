@@ -35,7 +35,13 @@ function ok(name, cond){
 const rawSw = fs.readFileSync(path.join(__dirname, "..", "sw.js"), "utf8");
 // テストだけ高速化するため、ACK待ちのタイムアウト(3000ms)を短縮した
 // コピーを実行する（本番のsw.js自体はこの置き換えの影響を受けない）。
-const testSw = rawSw.replace("waitForAck(occId, 3000)", "waitForAck(occId, 40)");
+// v3.274: confirmLanding()（新規に開いたウィンドウへのpostMessage再試行）
+// も実時間の待ち（最大3秒間隔×4回、各ACK待ち1200ms）を使うため、
+// このテストでもあわせて短縮する。
+const testSw = rawSw
+  .replace("waitForAck(occId, 3000)", "waitForAck(occId, 40)")
+  .replace("[0, 500, 1500, 3000]", "[0, 5, 10, 15]")
+  .replace("waitForAck(occId, 1200)", "waitForAck(occId, 20)");
 if(testSw === rawSw){
   console.log("FAIL セットアップ: waitForAck(occId, 3000)の書き換えに失敗した（sw.jsの形が変わっていないか確認）");
   process.exit(1);
