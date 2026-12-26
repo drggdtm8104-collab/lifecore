@@ -38,12 +38,15 @@ const rawSw = fs.readFileSync(path.join(__dirname, "..", "sw.js"), "utf8");
 // v3.274: confirmLanding()（新規に開いたウィンドウへのpostMessage再試行）
 // も実時間の待ち（最大3秒間隔×4回、各ACK待ち1200ms）を使うため、
 // このテストでもあわせて短縮する。
+// v3.277: 既存タブ向けのACK待ちが3000ms→1500ms、confirmLanding()側の
+// 遅延/ACK待ちも短縮された（notificationclick全体の最悪ケースの
+// 合計時間を詰めるため）。本番の値が変わったので置き換え対象も合わせる。
 const testSw = rawSw
-  .replace("waitForAck(occId, 3000)", "waitForAck(occId, 40)")
-  .replace("[0, 500, 1500, 3000]", "[0, 5, 10, 15]")
-  .replace("waitForAck(occId, 1200)", "waitForAck(occId, 20)");
+  .replace("waitForAck(occId, 1500)", "waitForAck(occId, 40)")
+  .replace("[0, 600, 1500]", "[0, 5, 10]")
+  .replace("waitForAck(occId, 700)", "waitForAck(occId, 20)");
 if(testSw === rawSw){
-  console.log("FAIL セットアップ: waitForAck(occId, 3000)の書き換えに失敗した（sw.jsの形が変わっていないか確認）");
+  console.log("FAIL セットアップ: waitForAck(occId, 1500)の書き換えに失敗した（sw.jsの形が変わっていないか確認）");
   process.exit(1);
 }
 

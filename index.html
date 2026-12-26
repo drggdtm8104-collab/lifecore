@@ -1538,7 +1538,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.276";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.277";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
@@ -6201,12 +6201,47 @@ setTimeout(()=>{ initDB().catch(e=>console.error("[sync] initDB rejected", e)); 
 // そもそもService Workerを登録できるか」だけを確かめる。Artifact特有の
 // サンドボックス制約で拒否される可能性があるため、結果はトーストで割り
 // 込まず、設定→デバッグログにだけ残す。
+// v3.277: 通知タップでの着地の不具合（v3.270〜v3.276）を何度も対応しても
+// 実機でなかなか直らなかった根本原因の1つがこれだった可能性が高い——
+// sw.js（通知タップを受けるService Worker）は更新されても、既に開いた
+// ままのタブのページ本体（このindex.html自身のJS）は、そのタブが最後に
+// 実際に読み込まれた時点のコードのまま動き続け、ページを自分で閉じて
+// 開き直さない限り絶対に更新されない。アプリを長時間開きっぱなしに
+// する使い方（このアプリの性質上ありうる）だと、何度sw.js/index.htmlを
+// 直してデプロイしても、そのタブで試す限り古いコードのまま検証して
+// いたことになり、「直したはずなのにまた失敗する」が繰り返されて
+// いた可能性がある。
+// - `updateViaCache:"none"`で、sw.js自体の更新チェックがHTTPキャッシュの
+//   影響を受けないようにする（ブラウザ既定でも効くはずだが明示する）。
+// - 登録のたびに`reg.update()`を明示的に呼び、ブラウザ側の「前回の
+//   確認から24時間は様子見」という既定の間引きに頼らず、毎回ページを
+//   開いた時点で確実に更新確認させる。
+// - 新しいService Workerが実際に制御を引き継いだ（＝更新があった）
+//   瞬間を`controllerchange`で検知し、そのタブ自身をreloadして
+//   ページ本体のJSも最新に揃える。入力中のシートが開いている間は
+//   邪魔しないよう保留し、毎分のtickで閉じたタイミングを見て再試行
+//   する（下のsetInterval参照）。
+let pendingSwReload = false;
 try{
   if(navigator.serviceWorker && typeof navigator.serviceWorker.register === "function"){
-    navigator.serviceWorker.register("sw.js").then(
-      reg => dbg("[pwa] service worker registration OK, scope:", reg.scope),
+    navigator.serviceWorker.register("sw.js", { updateViaCache:"none" }).then(
+      reg => {
+        dbg("[pwa] service worker registration OK, scope:", reg.scope);
+        // 古い/一部の環境ではreg.updateが無いことがあり、呼び出し自体が
+        // 同期的に例外を投げうる——ここで失敗してもこの関数全体を巻き
+        // 込まないよう独立して囲む（下のmessageリスナー登録などを壊さ
+        // ないため）。
+        try{ reg.update && reg.update().catch(e => dbg("[pwa] explicit update() failed:", e && e.message)); }
+        catch(e){ dbg("[pwa] reg.update() threw synchronously:", e && e.message); }
+      },
       err => dbg("[pwa] service worker registration FAILED:", err && err.message)
     );
+    navigator.serviceWorker.addEventListener("controllerchange", ()=>{
+      if(SW.classList.contains("open")){ pendingSwReload = true; return; }
+      dbg("[pwa] new service worker took control — reloading to pick up matching page code");
+      try{ sessionStorage.setItem("lifecore_justUpdated", "1"); }catch(e){}
+      location.reload();
+    });
     // v3.267: 通知をタップした時、アプリが既に開いていればsw.jsはURL遷移
     // ではなくこのタブへpostMessageしてくる（起動時のURLクエリ分岐は上の
     // notifOccId側が担当）。同じ「ToDoリストの該当カードへ飛ぶ」処理をする。
@@ -6231,6 +6266,12 @@ try{
 }catch(e){
   dbg("[pwa] service worker registration attempt threw:", e && e.message);
 }
+try{
+  if(sessionStorage.getItem("lifecore_justUpdated")){
+    sessionStorage.removeItem("lifecore_justUpdated");
+    toast("新しいバージョンに更新しました（v" + APP_VERSION + "）");
+  }
+}catch(e){}
 
 // v3.115: プッシュ通知。Cloudflare Worker（lifecore-push）へ購読情報を
 // 送る。PUSH_SHARED_TOKENはクライアントに埋め込むため厳密な秘密には
@@ -6417,6 +6458,14 @@ function ensureRealTodayNotStale(){
 setInterval(()=>{
   try{ renderHeader(); }catch(e){ console.error("now-tick header render failed", e); }
   ensureRealTodayNotStale();
+  // v3.277: controllerchange時にシートが開いていて保留しておいた
+  // reloadを、閉じたタイミングで改めて試す。
+  if(pendingSwReload && !SW.classList.contains("open")){
+    pendingSwReload = false;
+    try{ sessionStorage.setItem("lifecore_justUpdated", "1"); }catch(e){}
+    location.reload();
+    return;
+  }
   if(state.tab==="today" && state.date===todayStr() && !SW.classList.contains("open")){
     const st = M.scrollTop;
     try{ renderToday(); }catch(e){ console.error("now-tick render failed", e); }

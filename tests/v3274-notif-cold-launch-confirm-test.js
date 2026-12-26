@@ -29,11 +29,13 @@ function ok(name, cond){
 
 const rawSw = fs.readFileSync(path.join(__dirname, "..", "sw.js"), "utf8");
 // テストだけ高速化する（本番のsw.js自体は変更しない）
+// v3.277: notificationclick全体の最悪ケースの合計時間を詰めるため、
+// 本番の遅延/ACK待ちの値が変わった。置き換え対象も合わせる。
 let testSw = rawSw
-  .replace("[0, 500, 1500, 3000]", "[0, 5, 10, 20]")
-  .replace("waitForAck(occId, 1200)", "waitForAck(occId, 15)")
-  .replace("waitForAck(occId, 3000)", "waitForAck(occId, 30)");
-if(!testSw.includes("[0, 5, 10, 20]") || !testSw.includes("waitForAck(occId, 15)") || !testSw.includes("waitForAck(occId, 30)")){
+  .replace("[0, 600, 1500]", "[0, 5, 10]")
+  .replace("waitForAck(occId, 700)", "waitForAck(occId, 15)")
+  .replace("waitForAck(occId, 1500)", "waitForAck(occId, 30)");
+if(!testSw.includes("[0, 5, 10]") || !testSw.includes("waitForAck(occId, 15)") || !testSw.includes("waitForAck(occId, 30)")){
   console.log("FAIL セットアップ: 置き換えに失敗した（sw.jsの形が変わっていないか確認）");
   process.exit(1);
 }

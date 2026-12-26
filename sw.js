@@ -2,7 +2,7 @@
 //
 // 更新のたびに CACHE_VERSION を変える（例: "v3.108" のようにAPP_VERSIONと合わせる）。
 // 変えないと、古いキャッシュがいつまでも使われ続けて新しい版が反映されない。
-const CACHE_VERSION = "v3.276";
+const CACHE_VERSION = "v3.277";
 const CACHE_NAME = "lifecore-" + CACHE_VERSION;
 
 // 同一オリジンの、アプリを開くために最低限必要なファイルだけを事前キャッシュする。
@@ -155,9 +155,21 @@ function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
 // postMessage+ACK方式で明示的にoccId/dateを伝える。新規ページは読み込みに
 // 時間がかかりメッセージリスナーの準備が遅れることがあるため、一度だけ
 // でなく間隔を空けて複数回試し、ACKが来た時点でやめる。
+// v3.277: 既存タブ向けのリトライ（下のnotificationclick内）が全滅した
+// 場合、この関数がさらに後から呼ばれる形になるため、両方の待ち時間が
+// 単純に足し算される。これまでの値（4回×最大1200ms＝合計で最悪
+// 約9.8秒）だと、既存タブ側の待ち時間（最悪約3秒）と合わせて
+// notificationclickの処理全体が最悪13秒近くに達しており、モバイル
+// ブラウザがバックグラウンドのService Worker処理に課す時間制限
+// （機種やブラウザ、省電力状態によって変わり明文化されていないことが
+// 多いが、数秒〜十数秒程度とされることが多い）に引っかかって処理が
+// 途中で打ち切られ、どちらの手段も試し切る前に無反応のまま終わって
+// いた可能性がある——「通知から飛んでも反応しない」が繰り返し再現して
+// いた、これまで見落としていた原因。ラウンド数・各ラウンドの待ち時間を
+// 詰め、この関数単体の最悪ケースを約9.8秒→約2.4秒に短縮した。
 async function confirmLanding(client, occId, date, knownIds) {
   if (!occId) return;
-  for (const delay of [0, 500, 1500, 3000]) {
+  for (const delay of [0, 600, 1500]) {
     if (delay) await sleep(delay);
     // openWindow()がclientを返せなかった（null/未対応）場合に備え、
     // その時点で新しく現れたクライアントをmatchAllから探す。
@@ -167,7 +179,7 @@ async function confirmLanding(client, occId, date, knownIds) {
       target = list.find((c) => "postMessage" in c && !(knownIds && knownIds.has(c.id)));
     }
     if (!target) continue;
-    const ackPromise = waitForAck(occId, 1200);
+    const ackPromise = waitForAck(occId, 700);
     try { target.postMessage({ type: "go-to-occ", occId, date }); } catch (e) {}
     if (await ackPromise) return;
   }
@@ -200,7 +212,12 @@ self.addEventListener("notificationclick", (event) => {
 
       // ACKの受け口を、実際にジャンプを試みる前に先に用意しておく
       // （送信後だと、極端に速いACKを取りこぼす可能性があるため）。
-      const ackPromise = occId ? waitForAck(occId, 3000) : null;
+      // v3.277: この後さらにconfirmLanding()のフォールバックへ進む
+      // 可能性があり、その待ち時間がここに単純加算される——
+      // notificationclick全体の最悪ケースが長くなりすぎてモバイル
+      // ブラウザのバックグラウンド処理時間制限に引っかからないよう、
+      // ここでの待ち時間も詰める（3000ms→1500ms）。
+      const ackPromise = occId ? waitForAck(occId, 1500) : null;
       let acked = false;
       if (ackPromise) ackPromise.then((got) => { acked = got; });
 
@@ -231,7 +248,7 @@ self.addEventListener("notificationclick", (event) => {
       // 二重に遷移させない（無駄な再読み込みを避ける）が、postMessageは
       // 毎回バックアップとして送る。
       const navigatedOk = new Map();
-      for (const delay of [0, 300, 900, 1800]) {
+      for (const delay of [0, 250, 750]) {
         if (acked) break;
         if (delay) await sleep(delay);
         if (acked) break;
