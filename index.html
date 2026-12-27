@@ -1538,7 +1538,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.278";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.279";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
@@ -6246,7 +6246,22 @@ try{
       err => dbg("[pwa] service worker registration FAILED:", err && err.message)
     );
     navigator.serviceWorker.addEventListener("controllerchange", ()=>{
-      if(SW.classList.contains("open")){ pendingSwReload = true; return; }
+      // v3.279: 通知タップでタブが復帰した直後は、ブラウザがそのタイミングで
+      // Service Workerの更新確認を行い、ちょうどこのcontrollerchangeが
+      // 「go-to-occ」メッセージの処理（ハイライト表示・ACK送信）と競合する
+      // ことがある——sw.js側はACKを受け取って「成功」と判断するが、その
+      // 直後にこのreloadが着地状態ごとページを消してしまい、見た目には
+      // 「タイムテーブル等の既定画面に戻ったまま」になる。これまでの
+      // 調査がsw.js側のACK成功を見て「届いている」と判断していたため
+      // 見落としていた、index.html側だけで起きるレース。ハイライト表示中
+      // （=着地処理の最中、または着地直後でユーザーがまだ何も操作して
+      // いない）はreloadを保留し、シートが開いている場合と同じ仕組みで
+      // 後から（60秒ごとのtick、またはハイライトが外れた時）再試行する。
+      if(SW.classList.contains("open") || state._highlightOccId){
+        dbg(`[pwa] controllerchange — deferring reload (sheetOpen=${SW.classList.contains("open")} highlightOccId=${state._highlightOccId||"(none)"})`);
+        pendingSwReload = true;
+        return;
+      }
       dbg("[pwa] new service worker took control — reloading to pick up matching page code");
       try{ sessionStorage.setItem("lifecore_justUpdated", "1"); }catch(e){}
       location.reload();
@@ -6470,8 +6485,10 @@ setInterval(()=>{
   try{ renderHeader(); }catch(e){ console.error("now-tick header render failed", e); }
   ensureRealTodayNotStale();
   // v3.277: controllerchange時にシートが開いていて保留しておいた
-  // reloadを、閉じたタイミングで改めて試す。
-  if(pendingSwReload && !SW.classList.contains("open")){
+  // reloadを、閉じたタイミングで改めて試す。v3.279: 通知ハイライト表示中
+  // (state._highlightOccId)も同様に保留対象——下のcontrollerchangeの
+  // コメント参照。
+  if(pendingSwReload && !SW.classList.contains("open") && !state._highlightOccId){
     pendingSwReload = false;
     try{ sessionStorage.setItem("lifecore_justUpdated", "1"); }catch(e){}
     location.reload();
