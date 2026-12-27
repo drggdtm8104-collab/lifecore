@@ -34,7 +34,7 @@ function ok(name, cond){
 // -------- (A) adoptFromDB側: 同期完了後にハイライト対象が残っていれば
 //              scrollToOccをやり直す --------
 ok("(A) adoptFromDBのrender成功後、_highlightOccIdが残っていればscrollToOccをやり直す",
-  /adopt render OK`\); \}[\s\S]{0,700}if\(state\._highlightOccId\) scrollToOcc\(state\._highlightOccId\);/.test(src));
+  /adopt render OK`\); \}[\s\S]{0,700}if\(state\._highlightOccId\)\{[\s\S]{0,100}scrollToOcc\(state\._highlightOccId\)/.test(src));
 
 // -------- (B) sw.js側: 既存クライアントへはnavigate()を試み、
 //              postMessageはバックアップとして毎回送る（v3.275で、

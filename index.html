@@ -1538,7 +1538,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.277";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.278";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
@@ -2159,10 +2159,14 @@ function scrollToNow(){
   else M.scrollTop = 0;
 }
 // 「今日のタスク」一覧内の該当カードへスクロール（タイムテーブルの状態表示からのジャンプ用）
+// v3.278: 通知からの着地が「何が起きたか分からないまま」失敗を繰り返して
+// いたため、カードが実際に見つかったかを戻り値で分かるようにし、通知
+// 着地の各段でdbg()に記録する（設定→デバッグログで後から確認できる）。
 function scrollToOcc(occId){
   const card = M.querySelector(`#occ-${CSS.escape(String(occId))}`);
-  if(card && card.scrollIntoView) card.scrollIntoView({ block:"center" });
-  else M.scrollTop = 0;
+  if(card && card.scrollIntoView){ card.scrollIntoView({ block:"center" }); return true; }
+  M.scrollTop = 0;
+  return false;
 }
 
 /* ---- Artifact DB ----  (any failure here must NEVER break the local app) */
@@ -2241,7 +2245,10 @@ async function initDB(){
       // クラウドの最新データが揃うので、ハイライト対象が残っていれば
       // 改めてスクロールし直す（「通知から飛んでそのページに、行ける時と
       // 行けない時がある」との指摘の原因）。
-      if(state._highlightOccId) scrollToOcc(state._highlightOccId);
+      if(state._highlightOccId){
+        const found = scrollToOcc(state._highlightOccId);
+        dbg(`[notif] post-sync re-scroll occId=${state._highlightOccId} found=${found} tab=${state.tab} todayView=${state.todayView}`);
+      }
       dbReady = true;
       saveLocal();
       if(localIsSample){
@@ -6160,10 +6167,12 @@ if(notifOccId){
   if(notifParams.get("d")) state.date = notifParams.get("d");
   history.replaceState(null, "", location.pathname + location.hash);
 }
+dbg(`[notif] boot v${APP_VERSION} query occ=${notifOccId||"(none)"} d=${notifParams ? notifParams.get("d") : "(no params)"}`);
 try{
   render();
   if(notifOccId){
-    scrollToOcc(notifOccId);
+    const found = scrollToOcc(notifOccId);
+    dbg(`[notif] boot scrollToOcc found=${found} tab=${state.tab} todayView=${state.todayView}`);
     // v3.270: このページ自身が実際にジャンプを適用できたことをsw.jsへ
     // 知らせる（sw.js側はこのACKが一定時間内に来なければ、開いていた
     // はずのタブが実は反応しない状態だったと判断し、新しいウィンドウを
@@ -6247,13 +6256,15 @@ try{
     // notifOccId側が担当）。同じ「ToDoリストの該当カードへ飛ぶ」処理をする。
     navigator.serviceWorker.addEventListener("message", e=>{
       const occId = e.data && e.data.type==="go-to-occ" && e.data.occId;
+      dbg(`[notif] sw message received type=${e.data && e.data.type} occId=${occId||"(none)"}`);
       if(!occId) return;
       state.tab = "today";
       state.todayView = "list";
       state._highlightOccId = occId;
       if(e.data.date) state.date = e.data.date;
       render();
-      scrollToOcc(occId);
+      const found = scrollToOcc(occId);
+      dbg(`[notif] sw message scrollToOcc found=${found} tab=${state.tab} todayView=${state.todayView}`);
       // v3.270: 起動時の分岐（上のnotifOccId側）と同じく、実際にジャンプを
       // 適用できたことをsw.jsへ知らせる（ACK）。
       if(navigator.serviceWorker.controller){
