@@ -24,8 +24,11 @@ function ok(name, cond){
 // v3.275: 判定の形は変わった（navigatedOk Mapで成功済みクライアントを
 // 覚えておく形）が、「navigate()の戻り値そのものを見て判定する」という
 // ここでのポイントは変わらず維持されている。
+// v3.279: 戻り値を診断用トレースにも残すため、await式が独立した文に
+// なったが、「navResがtruthyな時だけnavigatedOk.set」という判定自体は
+// 変わっていない。
 ok("notificationclickはnavigate()の戻り値がtruthyな場合だけ成功扱いする（例外の有無だけで判定していない）",
-  /if \(!navigatedOk\.get\(c\) && "navigate" in c\)[\s\S]{0,80}if \(await c\.navigate\(url\)\) navigatedOk\.set\(c, true\);/.test(swSrc));
+  /if \(!navigatedOk\.get\(c\) && "navigate" in c\)[\s\S]{0,120}navRes = await c\.navigate\(url\); if \(navRes\) navigatedOk\.set\(c, true\);/.test(swSrc));
 
 // 戻り値を見ない旧実装（例外さえ出なければnavigated=trueにしてしまう書き方）には
 // 戻っていないことも確認しておく。

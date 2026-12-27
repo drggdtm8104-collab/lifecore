@@ -2,7 +2,7 @@
 //
 // 更新のたびに CACHE_VERSION を変える（例: "v3.108" のようにAPP_VERSIONと合わせる）。
 // 変えないと、古いキャッシュがいつまでも使われ続けて新しい版が反映されない。
-const CACHE_VERSION = "v3.279";
+const CACHE_VERSION = "v3.280";
 const CACHE_NAME = "lifecore-" + CACHE_VERSION;
 
 // 同一オリジンの、アプリを開くために最低限必要なファイルだけを事前キャッシュする。
@@ -145,6 +145,26 @@ self.addEventListener("message", (event) => {
 
 function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
 
+// v3.279: 通知タップ時、ページ側のdbg()ログに何も残らないまま「飛んだ
+// ように見えるがハイライトされない」という、これまでの3経路（起動時
+// クエリ・postMessage・同期後再スクロール）のどれにも該当しない報告が
+// あった。ページが凍結/再生成されて反応できない場合、ページ側の
+// ログ自体が当てにならない——sw.js側がこの関数の各分岐で実際に何を
+// 観測したか（既存タブが見つかったか、navigate/postMessageが送れたか、
+// ACKが来たか、openWindow()が本当に新しいクライアントを返したか等）を、
+// ページの生死に関係なくpush-server側へ送って記録する（見るのはこちら
+// 側からGET /notif-traceで取得する想定。ユーザー側の操作は不要）。
+// 本処理の速度に影響しないよう個々には待たず、notificationclick全体が
+// 終わる直前にまとめて待つ。
+function trace(occId, evt, extra) {
+  if (!occId) return Promise.resolve();
+  return fetch(PUSH_SERVER + "/notif-trace", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-LifeCore-Token": PUSH_SHARED_TOKEN },
+    body: JSON.stringify(Object.assign({ occId, evt }, extra || {})),
+  }).catch(() => {});
+}
+
 // v3.274: 「ToDoリストのタスクに飛ばず、タイムテーブルにしか飛ばない」との
 // 報告。これはアプリが全く開いていない状態（通知タップでの新規起動）で
 // 一貫して起きていた——つまりURLの?occ=...クエリ自体が、起動後のページに
@@ -167,8 +187,13 @@ function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
 // いた可能性がある——「通知から飛んでも反応しない」が繰り返し再現して
 // いた、これまで見落としていた原因。ラウンド数・各ラウンドの待ち時間を
 // 詰め、この関数単体の最悪ケースを約9.8秒→約2.4秒に短縮した。
-async function confirmLanding(client, occId, date, knownIds) {
+async function confirmLanding(client, occId, date, knownIds, traces) {
   if (!occId) return;
+  // v3.279: openWindow()から渡されたclientが、実は新しいウィンドウではなく
+  // 既存のタブを使い回しただけ（単一インスタンス運用のPWAで起こりうる）
+  // かどうかをここで記録しておく——「新しいウィンドウとして確実にやり直せた」
+  // のか「結局同じ（反応しない）タブのままだった」のかを区別するため。
+  if (traces) traces.push(trace(occId, "confirmLanding-start", { gotClient: !!client, clientIsKnown: !!(client && knownIds && knownIds.has(client.id)) }));
   for (const delay of [0, 600, 1500]) {
     if (delay) await sleep(delay);
     // openWindow()がclientを返せなかった（null/未対応）場合に備え、
@@ -181,7 +206,9 @@ async function confirmLanding(client, occId, date, knownIds) {
     if (!target) continue;
     const ackPromise = waitForAck(occId, 700);
     try { target.postMessage({ type: "go-to-occ", occId, date }); } catch (e) {}
-    if (await ackPromise) return;
+    const got = await ackPromise;
+    if (traces) traces.push(trace(occId, "confirmLanding-round", { delay, acked: got }));
+    if (got) return;
   }
 }
 
@@ -192,21 +219,32 @@ self.addEventListener("notificationclick", (event) => {
   const url = occId
     ? "./index.html?occ=" + encodeURIComponent(occId) + (date ? "&d=" + encodeURIComponent(date) : "")
     : "./index.html";
+  // v3.279: 「ページが飛んだように見えるのにハイライトされない」との
+  // 報告で、ページ側のdbg()ログに着地処理関連のログが一切残っていなかった
+  // ——ページが凍結/再生成されて反応できなかった以上、ページ側のログは
+  // 当てにならない。sw.js側で実際に何を試したか（分岐・各手段の結果）を
+  // push-server経由で記録し、ページの生死に関係なく後から確認できるように
+  // する。個々のtrace()は待たず（本処理の速度に影響させない）、
+  // notificationclick全体の最後にまとめて待つ。
+  const traces = [];
+  traces.push(trace(occId, "click", { date: date || null }));
   event.waitUntil(
     (async () => {
       const list = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
       const focusable = list.filter((c) => "focus" in c);
+      traces.push(trace(occId, "matchAll", { totalClients: list.length, focusableClients: focusable.length }));
 
       // アプリが全く立ち上がっていない（開いているタブが無い）場合は、
       // 確認待ちをする相手がそもそも存在しないので、新規に開くだけでよい。
       // ただしv3.274: 開いた直後のクライアントに対しても、URLクエリが
       // 失われていた場合に備えてpostMessageで確実に伝える。
       if (focusable.length === 0) {
-        if (!self.clients.openWindow) return;
+        if (!self.clients.openWindow) { await Promise.allSettled(traces); return; }
         const knownIds = new Set(list.map((c) => c.id));
         let client;
-        try { client = await self.clients.openWindow(url); } catch (e) {}
-        await confirmLanding(client, occId, date, knownIds);
+        try { client = await self.clients.openWindow(url); } catch (e) { traces.push(trace(occId, "openWindow-error", { msg: e && e.message })); }
+        await confirmLanding(client, occId, date, knownIds, traces);
+        await Promise.allSettled(traces);
         return;
       }
 
@@ -247,6 +285,7 @@ self.addEventListener("notificationclick", (event) => {
       // した方が確実——navigate()は一度truthyが取れたクライアントには
       // 二重に遷移させない（無駄な再読み込みを避ける）が、postMessageは
       // 毎回バックアップとして送る。
+      traces.push(trace(occId, "focused", {}));
       const navigatedOk = new Map();
       for (const delay of [0, 250, 750]) {
         if (acked) break;
@@ -255,10 +294,14 @@ self.addEventListener("notificationclick", (event) => {
         for (const c of focusable) {
           if (!occId) continue;
           if (!navigatedOk.get(c) && "navigate" in c) {
-            try { if (await c.navigate(url)) navigatedOk.set(c, true); } catch (e) {}
+            let navRes;
+            try { navRes = await c.navigate(url); if (navRes) navigatedOk.set(c, true); }
+            catch (e) { traces.push(trace(occId, "navigate-error", { delay, msg: e && e.message })); }
+            traces.push(trace(occId, "navigate-result", { delay, ok: !!navRes }));
           }
           if ("postMessage" in c) {
-            try { c.postMessage({ type: "go-to-occ", occId, date }); } catch (e) {}
+            try { c.postMessage({ type: "go-to-occ", occId, date }); traces.push(trace(occId, "postMessage-sent", { delay })); }
+            catch (e) { traces.push(trace(occId, "postMessage-error", { delay, msg: e && e.message })); }
           }
         }
       }
@@ -268,12 +311,15 @@ self.addEventListener("notificationclick", (event) => {
       // 終了していたタブには何も届かない）。一定時間内にACKが来なければ、
       // そのタブはあてにならなかったとみなし、新しいウィンドウを開いて
       // 確実にジャンプさせる。
-      if (ackPromise && !(await ackPromise) && self.clients.openWindow) {
+      const finalAcked = ackPromise ? await ackPromise : null;
+      traces.push(trace(occId, "existing-tab-ack-result", { acked: finalAcked }));
+      if (ackPromise && !finalAcked && self.clients.openWindow) {
         const knownIds = new Set(list.map((c) => c.id));
         let client;
-        try { client = await self.clients.openWindow(url); } catch (e) {}
-        await confirmLanding(client, occId, date, knownIds);
+        try { client = await self.clients.openWindow(url); } catch (e) { traces.push(trace(occId, "openWindow-error", { msg: e && e.message })); }
+        await confirmLanding(client, occId, date, knownIds, traces);
       }
+      await Promise.allSettled(traces);
     })()
   );
 });
