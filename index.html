@@ -628,8 +628,13 @@
   .fab-menu button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
   /* ---------- toast ---------- */
+  /* v3.281: bottom:72pxだと、右下に固定表示されている＋ボタン（.fab、
+     bottom:64px〜上端112px）と縦の帯が丸ごと重なってしまい、横幅の
+     広いメッセージ（例:「新しいバージョンに更新しました」）だと右側が
+     ＋ボタンの下に隠れて読めなくなっていた。＋系ボタン群の上端(112px)
+     より確実に上へ逃がす。 */
   #toast{
-    position:absolute;left:50%;bottom:calc(72px + env(safe-area-inset-bottom,0));transform:translateX(-50%);
+    position:absolute;left:50%;bottom:calc(120px + env(safe-area-inset-bottom,0));transform:translateX(-50%);
     background:var(--ink);color:var(--ground);
     font-size:12px;font-weight:500;padding:8px 14px;border-radius:9px;
     box-shadow:0 4px 16px rgba(22,32,29,.22);z-index:40;white-space:nowrap;
@@ -1538,7 +1543,7 @@
    ============================================================ */
 
 const KEY = "lifecore.v1";
-const APP_VERSION = "3.280";   // shown in 設定 so we can tell which build each device is running
+const APP_VERSION = "3.281";   // shown in 設定 so we can tell which build each device is running
 /* v3.0 — model split: タスク (checkable, has history) vs 予定 (time context, no
    check). 食事 is now a 継続型 task. Templates hold 予定 rows + task placements.
    完了型 tasks gained 重要度 / 開始時期. Old data is upgraded by migrate(). */
