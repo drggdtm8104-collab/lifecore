@@ -2,7 +2,7 @@
 //
 // 更新のたびに CACHE_VERSION を変える（例: "v3.108" のようにAPP_VERSIONと合わせる）。
 // 変えないと、古いキャッシュがいつまでも使われ続けて新しい版が反映されない。
-const CACHE_VERSION = "v3.281";
+const CACHE_VERSION = "v3.282";
 const CACHE_NAME = "lifecore-" + CACHE_VERSION;
 
 // 同一オリジンの、アプリを開くために最低限必要なファイルだけを事前キャッシュする。
@@ -214,8 +214,23 @@ async function confirmLanding(client, occId, date, knownIds, traces) {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const occId = event.notification.data && event.notification.data.occId;
+  let occId = event.notification.data && event.notification.data.occId;
   const date = event.notification.data && event.notification.data.date;
+  // v3.282: 「通知バナーを直接タップしたのに着地処理の痕跡（trace()を
+  // 含む）が1件も残らない」という、これまでと違う再現報告。trace()は
+  // 「occIdがfalsyなら何もせず戻る」設計（不要なノイズを送らないため）
+  // だったため、occId自体がOS側で失われていた場合は着地もログも両方
+  // 無言で失敗する——という新しい失敗パターンがあり得ると分かった。
+  // tag（サーバーが必ず`${task.id}:${task.time}`形式で設定）が残って
+  // いれば、そこからidだけでも復元できないか試す。timeは"HH:MM"で
+  // コロンを含むが、idを生成するuid()はコロンを含まない8文字のため、
+  // 最初のコロンより前がid。dateは復元できないが、タスク時刻通知は
+  // 常に当日分なので無くても実害は無い（index.html側の起動時クエリ
+  // 処理・scrollToOcc()はdate無しでも現在表示中の日付から探す）。
+  if (!occId && event.notification.tag) {
+    const i = event.notification.tag.indexOf(":");
+    if (i > 0) occId = event.notification.tag.slice(0, i);
+  }
   const url = occId
     ? "./index.html?occ=" + encodeURIComponent(occId) + (date ? "&d=" + encodeURIComponent(date) : "")
     : "./index.html";
@@ -227,7 +242,15 @@ self.addEventListener("notificationclick", (event) => {
   // する。個々のtrace()は待たず（本処理の速度に影響させない）、
   // notificationclick全体の最後にまとめて待つ。
   const traces = [];
-  traces.push(trace(occId, "click", { date: date || null }));
+  // v3.282: tagからも復元できなかった場合でも、notificationclick自体は
+  // 確実に発火した事実だけは記録に残す（trace()は占有IDが無いと何もしない
+  // ため、occId代わりの使い捨てIDを渡す）。次に同じ現象が起きた時、
+  // 「通知データが（tagごと）丸ごと失われていた」のか「そもそも発火して
+  // いない」のかを区別できるようにするため。
+  if (!occId) {
+    trace("no-occid-" + Date.now(), "notificationclick-no-occid", { hadData: !!event.notification.data, hadTag: !!event.notification.tag, tag: event.notification.tag || null });
+  }
+  traces.push(trace(occId, "click", { date: date || null, recoveredFromTag: !(event.notification.data && event.notification.data.occId) && !!occId }));
   event.waitUntil(
     (async () => {
       const list = await self.clients.matchAll({ type: "window", includeUncontrolled: true });

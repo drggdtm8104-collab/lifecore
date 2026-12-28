@@ -21,7 +21,7 @@ ok("trace()はPUSH_SERVER + /notif-traceへfire-and-forgetでPOSTする",
   /function trace\(occId, evt, extra\) \{[\s\S]{0,300}fetch\(PUSH_SERVER \+ "\/notif-trace"/.test(swSrc));
 
 ok("notificationclick開始時にclickイベントを記録する",
-  /const traces = \[\];\s*\n\s*traces\.push\(trace\(occId, "click"/.test(swSrc));
+  /const traces = \[\];[\s\S]{0,500}traces\.push\(trace\(occId, "click"/.test(swSrc));
 
 ok("matchAll直後に、既存タブが見つかった数を記録する",
   /traces\.push\(trace\(occId, "matchAll", \{ totalClients: list\.length, focusableClients: focusable\.length \}\)\);/.test(swSrc));

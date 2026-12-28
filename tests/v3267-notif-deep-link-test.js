@@ -148,7 +148,7 @@ const workerSrc = fs.readFileSync(path.join(__dirname, "..", "..", "push-server"
 ok("sw.js: pushイベントでoccId/dateを通知自体のdataに持たせている",
   /showNotification\(data\.title[\s\S]{0,650}data:\s*\{\s*occId:\s*data\.occId/.test(swSrc));
 ok("sw.js: notificationclickでoccId付きのURLを組み立てている",
-  /notificationclick[\s\S]{0,300}index\.html\?occ="\s*\+\s*encodeURIComponent\(occId\)/.test(swSrc));
+  /notificationclick[\s\S]{0,900}index\.html\?occ="\s*\+\s*encodeURIComponent\(occId\)/.test(swSrc));
 ok("sw.js: 既に開いているタブへはpostMessage({type:\"go-to-occ\",...})で伝える",
   /postMessage\(\{\s*type:\s*"go-to-occ"/.test(swSrc));
 
