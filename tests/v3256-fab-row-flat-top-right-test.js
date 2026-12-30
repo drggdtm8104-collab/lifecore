@@ -135,7 +135,9 @@ T.state.tab = "today";
 T.render();
 ok("スケジュールタブに戻ると再び.fab-row-flatが付く", APP.classList.contains("fab-row-flat"));
 
-// -------- CSSの並び（v3.263: 右から＋・ちょこっとメモ・ひと段落・ページ先頭への順）を検証 --------
+// -------- CSSの並び（v3.283: 右から＋・ひと段落・ちょこっとメモ・ページ先頭への順
+//          ——「ひと段落とメモの位置を入れ替える」との指摘でv3.263時点から
+//          .fab-note/.fab-hdのrightを入れ替えた）を検証 --------
 const cssSrc = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
 const flatTopRule = cssSrc.match(/\.app\.fab-row-flat \.fab-top\{([^}]*)\}/);
 const flatFabRule = cssSrc.match(/\.app\.fab-row-flat \.fab\{([^}]*)\}/);
@@ -150,10 +152,10 @@ ok(".fab-row-flat時、＋が一番右（right:14px）に来る",
   !!flatFabRule && /right:14px/.test(flatFabRule[1]));
 ok(".fab-row-flat時、＋のメニューも一緒にright:14pxへずれる（＋の真上から外れないように）",
   !!flatMenuRule && /right:14px/.test(flatMenuRule[1]));
-ok(".fab-row-flat時、.fab-noteはその隣（right:72px）に来る",
-  !!flatNoteRule && /right:72px/.test(flatNoteRule[1]));
-ok("ひと段落(.fab-hd)はその隣（right:130px、ページ先頭への1つ右）に来る",
-  !!fabHdRule && /right:130px/.test(fabHdRule[1]));
+ok("ひと段落(.fab-hd)はその隣（right:72px）に来る",
+  !!fabHdRule && /right:72px/.test(fabHdRule[1]));
+ok(".fab-row-flat時、.fab-noteはその隣（right:130px、ページ先頭への1つ右）に来る",
+  !!flatNoteRule && /right:130px/.test(flatNoteRule[1]));
 
 // -------- 素朴な正規表現で本体CSSを拾っている既存テスト（v3226-qnote-test.js）が
 // このオーバーライドを誤って本体だと誤認しないよう、本体ブロックより後ろに
